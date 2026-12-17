@@ -3,7 +3,7 @@
 Requires real-time stocks, indices and options. Uses SPY regular, sweep,
 odd-lot and trade-through-exempt prints (conditions 0/14/37/41), whole shares.
 The bid test is an aggressor proxy, not a claim about who traded. Sector ETF
-midpoint breadth is a proxy too. Option volume excludes late/canceled reports.
+midpoint breadth is a proxy too. Option volume follows selected report codes.
 Call snapshot and run on one asyncio loop. The worker controls session hours.
 """
 import asyncio
@@ -17,10 +17,13 @@ from zoneinfo import ZoneInfo
 from websockets.asyncio.client import connect
 
 from chain import fetch_chain, nearby
+from closing import MAX_TICK_DELAY
 
 ET = ZoneInfo("America/New_York")
 SECTORS = "XLB XLC XLE XLF XLI XLK XLP XLRE XLU XLV XLY".split()
 EQUITIES = ["SPY", "QQQ", *SECTORS]
+# https://massive.com/knowledge-base/article/options-trade-conditions
+_VOLUME_CODES = frozenset({208, 209, 210, 219, *range(227, 249)})
 STATIC = {
     "stocks": ["T.SPY", *("Q." + s for s in EQUITIES)],
     "indices": ["V.I:SPX", "V.I:VIX"],
@@ -58,6 +61,10 @@ class MassiveFeed:
         self._ready = {}
         self._indices = {}
         self._quotes = {}
+        # Independent feeds can reach us in a different order. Retain already
+        # received quote changes for event-time joins, never retrospective fills.
+        self._quote_history = defaultdict(lambda: deque(maxlen=5001))
+        self._quote_frontier = {}
         self._midpoints = defaultdict(deque)
         self._prints = defaultdict(deque)
         self._started = {}
@@ -67,6 +74,8 @@ class MassiveFeed:
 
     def _forget(self, symbol):
         self._quotes.pop(symbol, None)
+        self._quote_history.pop(symbol, None)
+        self._quote_frontier.pop(symbol, None)
         self._midpoints.pop(symbol, None)
         self._prints.pop(symbol, None)
         self._started.pop(symbol, None)
@@ -78,7 +87,11 @@ class MassiveFeed:
         if market == "indices":
             self._indices.clear()
             if self.study:
-                self.study.interrupt(time.time())
+                now = time.time()
+                if now < self.study.close:
+                    self.study.interrupt(now)
+                elif now < self.study.close + MAX_TICK_DELAY:
+                    self.study.error = self.study.error or "Index connection lost during closing audit"
         elif market == "stocks":
             for s in EQUITIES:
                 self._forget(s)
@@ -100,11 +113,62 @@ class MassiveFeed:
                                 ("subscribe", desired - self._contracts)):
             if not symbols:
                 continue
-            topics = ",".join(f"{ev}.{s}" for s in sorted(symbols) for ev in ("Q", "T"))
+            channels = ("Q",) if self.ticker_only else ("Q", "T")
+            topics = ",".join(f"{ev}.{s}" for s in sorted(symbols) for ev in channels)
             await ws.send(json.dumps({"action": action, "params": topics}))
             for symbol in symbols:
                 self._forget(symbol)
         self._contracts = desired
+
+    def _quote_at(self, s, stamp):
+        """Latest already-seen quote at or before stamp, never through a withdrawal."""
+        current = self._quotes.get(s)
+        if current is None or current[0] <= stamp:
+            return current
+        return next((q for q in reversed(self._quote_history.get(s, ()))
+                     if q[0] <= stamp), None)
+
+    def _set_quote(self, s, stamp, event):
+        prior = self._quote_frontier.get(s, 0)
+        self._quote_frontier[s] = max(stamp, prior)
+        bid, ask = event.get("bp"), event.get("ap")
+        sizes_ok = all(type(event.get(k)) is int and event[k] > 0 for k in ("bs", "as"))
+        if (not sizes_ok or not _positive(bid) or not _positive(ask)
+                or bid >= ask or stamp < prior):
+            # An invalid or regressing update makes even a pre-gap ask unsafe.
+            # Keep the time frontier to prevent another late quote reviving it.
+            self._quotes.pop(s, None)
+            self._quote_history.pop(s, None)
+            if s in SECTORS:
+                history = self._midpoints[s]
+                # Preserve earlier usable reference points, but a withdrawal at
+                # the comparison boundary must not fall through to an old bid.
+                marker = (self._quote_frontier[s], None)
+                if history and history[-1][0] == marker[0]:
+                    history[-1] = marker
+                else:
+                    history.append(marker)
+                while history and history[0][0] < marker[0] - 50:
+                    history.popleft()
+            return
+        self._quotes[s] = (stamp, bid, ask)
+        if s in SECTORS:
+            history = self._midpoints[s]
+            point = stamp, (bid + ask) / 2
+            horizon = 50
+        elif s == 'SPY' or s in self._contracts:
+            history = self._quote_history[s]
+            point = self._quotes[s]
+            horizon = 5
+        else:
+            return
+        # One point per provider millisecond, using the last sequence number.
+        if history and history[-1][0] == stamp:
+            history[-1] = point
+        else:
+            history.append(point)
+        while history and history[0][0] < stamp - horizon:
+            history.popleft()
 
     def _ingest(self, market, event, received):
         kind = event.get("ev")
@@ -121,8 +185,13 @@ class MassiveFeed:
             if kind != "V" or s not in ("I:SPX", "I:VIX") or not _positive(value):
                 raise ValueError("invalid index")
             if self.study and s == "I:SPX":
-                self.study.on_tick(t, value, received, self._quotes)
-                if self.on_frame and self.study.close - 600 <= t < self.study.close:
+                # Join the crossing to option event time. The ticker itself still
+                # shows the newest currently available two-sided quote.
+                quotes = {name: quote for name in self._quotes if name.startswith("O:")
+                          and (quote := self._quote_at(name, t)) is not None}
+                self.study.on_tick(t, value, received, quotes)
+                if (self.on_frame and self.study.close - 600 <= t < self.study.close
+                        and received < self.study.close):
                     self.on_frame(self.study.frame(received, self._quotes, history=False))
             if t >= self._indices.get(s, (0,))[0]:
                 self._indices[s] = (t, value)
@@ -131,40 +200,30 @@ class MassiveFeed:
         s, q = event.get("sym"), event.get("q")
         if s not in (EQUITIES if market == "stocks" else self._contracts):
             return  # in-flight messages after an unsubscribe
-        if kind not in ("Q", "T") or type(q) is not int:
+        if kind not in ("Q", "T") or type(q) is not int or q < 0:
             raise ValueError("missing trade or quote sequence")
         # Sequence numbers increase per ticker but need not be contiguous.
         if q <= self._seq.get((s, kind), -1):
             return
         self._seq[s, kind] = q
         if kind == "Q":
-            bid, ask = event.get("bp"), event.get("ap")
-            valid = all(_positive(v) for v in (bid, ask, event.get("bs"), event.get("as")))
-            if not valid or bid >= ask:
-                self._quotes.pop(s, None)
-                return
-            if t < self._quotes.get(s, (0,))[0]:
-                self._quotes.pop(s, None)
-                return
-            self._quotes[s] = (t, bid, ask)
-            if s in SECTORS:
-                history = self._midpoints[s]
-                history.append((t, (bid + ask) / 2))
-                while history and history[0][0] < t - 50:
-                    history.popleft()
+            self._set_quote(s, t, event)
             return
 
-        codes = set(event.get("c", []))
+        codes = event.get("c", [])
+        if not isinstance(codes, list) or any(type(code) is not int for code in codes):
+            raise ValueError("invalid trade conditions")
+        codes = set(codes)
         if market == "stocks" and (s != "SPY" or codes - {0, 14, 37, 41}):
             return
-        if market == "options" and codes.intersection(range(201, 208)):
+        if market == "options" and codes - _VOLUME_CODES:
             return
         price, size = event.get("p"), event.get("s")
         if not _positive(price) or type(size) is not int or size < 0:
             raise ValueError("invalid print")
         if size == 0:
             return  # fractional shares below one
-        qt, bid, _ = self._quotes.get(s, (0, 0, 0))
+        qt, bid, _ = self._quote_at(s, t) or (0, 0, 0)
         at_bid = 0 <= t - qt <= 1 and price <= bid
         prints = self._prints[s]
         if prints and t < prints[-1][0]:

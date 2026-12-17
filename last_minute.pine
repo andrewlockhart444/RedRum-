@@ -4,13 +4,16 @@ indicator("Red Rum | SPX last minute (paper)", shorttitle="RR 1m", overlay=true)
 // Chart-only observations. This indicator has no access to option quotes or orders.
 const string CT = "America/Chicago"
 const int MINUTE_MS = 60000
+const int MAX_GAP_MS = 5000
 bool includeUp = input.bool(false, "Also alert on a first break above the high")
 float gridSize = input.float(5.0, "Illustrative strike spacing", minval=0.5, step=0.5)
 bool showWindow = input.bool(true, "Shade the final ten minutes")
 bool showHistory = input.bool(true, "Show completed-bar range tests")
 
-if not chart.is_standard or not timeframe.isminutes or timeframe.multiplier != 1 or syminfo.ticker != "SPX"
-    runtime.error("Select SPX on a standard 1-minute chart. Check the feed name and data permissions.")
+string feed = syminfo.prefix + ":" + syminfo.ticker
+bool supported = feed == "SP:SPX" or feed == "SPREADEX:SPX"
+if not chart.is_standard or not timeframe.isminutes or timeframe.multiplier != 1 or not supported
+    runtime.error("Select SP:SPX or SPREADEX:SPX on a standard 1-minute chart. Check real-time data access.")
 
 // Scheduled sessions only. Keep dates aligned with sessions.py.
 var array<int> holidays = array.from(
@@ -34,19 +37,27 @@ bool inCurrentBar = barstate.isrealtime and not barstate.isconfirmed and time <=
 
 // The final minute uses the previous complete candle, never its own developing high or low.
 bool haveRange = lastMinute and time[1] == refStart and time_close[1] == finalStart and not na(high[1]) and not na(low[1]) and high[1] > low[1]
-bool justFrozen = referenceBar and barstate.isconfirmed
+bool justFrozen = referenceBar and barstate.isconfirmed and high > low
 float hi = haveRange ? high[1] : justFrozen ? high : na
 float lo = haveRange ? low[1] : justFrozen ? low : na
 bool up = haveRange and high > hi
 bool down = haveRange and low < lo
 bool both = up and down
 
-// Record that this running instance actually saw the reference minute in wall time.
-// A script loaded or restarted in the final minute gets history only, never a catch-up alert.
-varip int observedReference = na
-if referenceBar and inCurrentBar
-    observedReference := time
-bool armed = haveRange and observedReference == refStart and inCurrentBar
+// This checks observed execution gaps, not the exchange timestamp of a tick.
+// Latch a coverage failure for the day. A later update cannot restore missed data.
+varip int monitoredStart = na
+varip int lastUpdate = na
+varip bool mutedToday = false
+if (referenceBar or lastMinute) and inCurrentBar
+    if na(monitoredStart) or monitoredStart != refStart
+        monitoredStart := refStart
+        lastUpdate := timenow
+        mutedToday := not referenceBar or timenow - refStart > MAX_GAP_MS
+    if timenow < lastUpdate or timenow - lastUpdate > MAX_GAP_MS
+        mutedToday := true
+    lastUpdate := timenow
+bool armed = haveRange and monitoredStart == refStart and not mutedToday and inCurrentBar
 varip int trackingBar = na
 varip int firstSide = 0
 varip float firstPrice = na
@@ -83,9 +94,9 @@ fmt(float price) =>
 float directional = gridLevel(firstPrice, firstSide)
 float itm = gridLevel(firstPrice, -firstSide)
 string sideText = firstSide == 1 ? "CALL side" : firstSide == -1 ? "PUT side" : "Waiting"
-string feed = syminfo.prefix + ":" + syminfo.ticker
 if newEvent and (firstSide == -1 or includeUp)
     string note = "PAPER | " + feed + " | " + str.format_time(firstTime, "yyyy-MM-dd HH:mm:ss", CT) + " CT"
+    note += " | Window ends " + str.format_time(deadline, "HH:mm:ss", CT) + " CT"
     note += " | " + sideText + " at " + fmt(firstPrice) + " | H " + fmt(hi) + " L " + fmt(lo)
     note += " | Grid only " + fmt(directional) + " | ITM grid " + fmt(itm) + " | No option quote or order"
     alert(note, alert.freq_once_per_bar)
@@ -96,9 +107,14 @@ color coral = #FF686D
 color amber = #FFBE66
 color muted = #AAB6C7
 color ink = #121923
-bool showLevel = (showHistory or inCurrentBar) and (haveRange or justFrozen)
+bool showLevel = showHistory and (haveRange or justFrozen)
 plot(showLevel ? hi : na, "Frozen high", color=mint, linewidth=2, style=plot.style_linebr)
 plot(showLevel ? lo : na, "Frozen low", color=coral, linewidth=2, style=plot.style_linebr)
+// A single non-na plot sample cannot draw a line segment. Draw the live range
+// explicitly in history-off mode. Open-bar drawings roll back on each update.
+if haveRange and inCurrentBar and not showHistory
+    line.new(refStart, hi, deadline, hi, xloc=xloc.bar_time, color=mint, width=2)
+    line.new(refStart, lo, deadline, lo, xloc=xloc.bar_time, color=coral, width=2)
 bgcolor(showWindow and watch ? color.new(lastMinute ? amber : #5895FF, lastMinute ? 86 : 94) : na, title="Close window")
 bool complete = showHistory and haveRange and barstate.isconfirmed
 plotshape(complete and up and not down, "Above only", shape.triangleup, location.abovebar, mint, size=size.tiny)
@@ -113,15 +129,19 @@ row(int idx, string title, string value, color tone) =>
 if barstate.islast
     bool nowWatching = watch and inCurrentBar
     bool validEvent = armed and firstSide != 0 and not ambiguous and not both and not returnedInside
+    bool building = nowWatching and referenceBar
+    string rangeText = building ? fmt(high) + " / " + fmt(low) : nowWatching and haveRange ? fmt(hi) + " / " + fmt(lo) : "—"
+    string observed = nowWatching and lastMinute and firstSide != 0 ? (firstSide == 1 ? "↑ " : "↓ ") + str.format_time(firstTime, "HH:mm:ss", CT) + " • " + fmt(firstPrice) : "—"
     string status = switch
         not covered => "Calendar expired"
         not sessionDay => "No session"
         not inCurrentBar => "History / inactive"
         not watch => "Outside window"
+        (referenceBar or lastMinute) and mutedToday => "Late / gap • muted"
         referenceBar => "Building range"
         not lastMinute => "Watch"
-        not haveRange => "Missing reference"
-        not armed => "Late start • muted"
+        not haveRange => "Missing / flat range"
+        not armed => "Unarmed • muted"
         both and firstSide != 0 => "Whipsaw • void"
         both or ambiguous => "Unclear • muted"
         returnedInside => "Re-entry • void"
@@ -135,8 +155,8 @@ if barstate.islast
     row(2, "SPX", fmt(close), color.white)
     row(3, "State", status, statusColor)
     row(4, "Close CT", sessionDay ? str.format_time(deadline, "HH:mm", CT) + " • " + untilClose : "—", muted)
-    row(5, "Range H / L", nowWatching and haveRange ? fmt(hi) + " / " + fmt(lo) : "—", color.white)
-    row(6, "First break CT", validEvent ? str.format_time(firstTime, "HH:mm:ss", CT) + " • " + fmt(firstPrice) : "—", statusColor)
+    row(5, building ? "H / L so far" : "Range H / L", rangeText, building ? amber : color.white)
+    row(6, "First break CT", observed, statusColor)
     row(7, "Directional grid", validEvent ? fmt(directional) : "—", amber)
     row(8, "ITM grid", validEvent ? fmt(itm) : "—", muted)
     row(9, "Alert filter", includeUp ? "Both directions" : "Bearish only", muted)

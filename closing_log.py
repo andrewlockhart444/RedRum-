@@ -3,7 +3,7 @@ from collections import deque
 from datetime import datetime
 import json
 
-from closing import idle
+from closing import MAX_INDEX_GAP, idle
 from sessions import CT
 
 
@@ -33,14 +33,17 @@ class Ticker:
         self.flush()
         result = self.db.db.execute(
             "SELECT payload FROM closing_ticks WHERE session=? ORDER BY id", (str(day),))
-        frames, trail = [], []
+        frames, trail = [], deque(maxlen=2000)
         for (payload,) in result:
             frame = json.loads(payload)
             if frame.get("price") is not None:
-                trail.append([frame.get("event_at") or frame["at"], frame["price"]])
+                point = [frame.get("event_at") or frame["at"], frame["price"]]
+                if not trail or trail[-1] != point:
+                    trail.append(point)
             # Store only the final two minutes of frames but retain preceding chart context.
-            t, close = (datetime.fromisoformat(frame[k]) for k in ('at', 'close'))
-            if (close-t).total_seconds() <= 120:
+            close = datetime.fromisoformat(frame['close'])
+            event = datetime.fromisoformat(frame.get("event_at") or frame["at"])
+            if frame['phase'] == 'ENDED' or 0 < (close-event).total_seconds() <= 120:
                 frame['trail'] = list(trail)
                 frames.append(frame)
         if not any(f.get("price") is not None for f in frames):
@@ -60,8 +63,10 @@ class Ticker:
         for day, raw in rows:
             row = json.loads(raw)
             stats['sessions'] += 1
-            if (row['phase'] != 'ENDED' or row.get('issue') or row.get('age') is None
-                    or not 0 <= row['age'] <= 5 or row['low'] is None or row['low'] >= row['high']):
+            if (row['phase'] != 'ENDED' or row.get('outcome') == 'INCOMPLETE'
+                    or row.get('issue') or row.get('age') is None
+                    or not 0 <= row['age'] <= MAX_INDEX_GAP or row['low'] is None
+                    or row['high'] is None or row['low'] >= row['high']):
                 stats['incomplete'] += 1
                 continue
             if not row['side']:

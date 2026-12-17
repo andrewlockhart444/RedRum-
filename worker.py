@@ -14,7 +14,7 @@ from engine import Detector, parse_at, slot_end, validate
 from journal import Journal
 from notify import push
 from panel import CLOSING, TEMPLATE, export, serve
-from closing import ClosingStudy, idle, simulated
+from closing import ClosingStudy, MAX_TICK_DELAY, idle, simulated
 from closing_log import Ticker
 from sessions import CT, bounds, is_open
 from trader_consensus import load_consensus
@@ -158,7 +158,15 @@ async def run(observer, key, ticker, *, ticker_only=False, index_only=False,
         try:
             while True:
                 now = datetime.now(CT)
-                if now.timestamp() >= study.close or not is_open(now):
+                if now.timestamp() >= study.close:
+                    # Hide signals immediately. Only the audit may change while we
+                    # drain pre-bell events for one index-latency allowance.
+                    ticker.update(idle(now))
+                    remaining = study.close + MAX_TICK_DELAY - now.timestamp()
+                    if remaining > 0:
+                        await asyncio.sleep(remaining)
+                    break
+                if not is_open(now):
                     break
                 if task.done():
                     await task
@@ -172,15 +180,19 @@ async def run(observer, key, ticker, *, ticker_only=False, index_only=False,
                 await asyncio.sleep(.5 - time.time() % .5)
         finally:
             stopped = datetime.now(CT)
-            if stopped.timestamp() >= study.close:
-                frame = study.frame(study.close, {}, history=False)
-                ticker.record(frame)
-            else:
-                frame = idle(stopped)
-            ticker.update(frame)
-            task.cancel()
-            with suppress(asyncio.CancelledError):
-                await task
+            try:
+                if stopped.timestamp() >= study.close:
+                    if stopped.timestamp() < study.close + MAX_TICK_DELAY or task.done():
+                        study.error = study.error or "Session audit ended before data could be checked"
+                    frame = study.frame(study.close, {}, history=False)
+                    ticker.record(frame)
+                else:
+                    frame = idle(stopped)
+                ticker.update(frame)
+            finally:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
             observer.detector = Detector()
             observer.display("Session closed")
 

@@ -47,6 +47,15 @@ def nearby(chain: dict[str, list[float]], day: date, price: float, radius: int =
     return result
 
 
+def _unique_fields(pairs):
+    # Never let a repeated property (e.g., next_url or strike_price) silently
+    # replace an earlier value and change the available strike ordering.
+    data = dict(pairs)
+    if len(data) != len(pairs):
+        raise ValueError("Duplicate SPXW reference field")
+    return data
+
+
 def _read(path, key):
     # Fixed origin, no redirected requests. Never expose key or raw errors.
     try:
@@ -61,7 +70,7 @@ def _read(path, key):
     if len(raw) > _PAGE_BYTES:
         raise ValueError("Oversized SPXW contract page")
     try:
-        return json.loads(raw, parse_float=Decimal)
+        return json.loads(raw, parse_float=Decimal, object_pairs_hook=_unique_fields)
     except (ValueError, DecimalException, RecursionError):
         raise ValueError("Invalid SPXW reference response") from None
 

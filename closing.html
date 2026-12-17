@@ -18,10 +18,17 @@ body[data-tone=quiet]{--accent:var(--muted)}
 h1,h2,p{margin:0}
 h1{font-size:clamp(22px,2.5vw,30px);line-height:1.15;letter-spacing:-.8px;font-weight:660}
 h2{font-size:17px;letter-spacing:-.3px;font-weight:600}
-main{max-width:1220px;padding:0 3vw 30px;margin:0 auto}
+main{max-width:1220px;padding:env(safe-area-inset-top,0px) max(3vw,env(safe-area-inset-right)) 30px max(3vw,env(safe-area-inset-left));margin:0 auto}
+.primary>div:first-child{min-width:0}
+.chart>.row,.signal>.row{flex-wrap:wrap}
+#at{flex:1 1 122px}
+#eventTime:empty{display:none}
+#move:empty{display:none}
+#reason,#quoteState{overflow-wrap:anywhere}
+.stats>div{min-width:0}
 header,.row,.brand,.pill,.buttons,.tabs,.fact,.source,.legend,.clock,.caps,.times{display:flex;align-items:center;gap:9px}
 header,.spread,.fact,.times{justify-content:space-between}
-header{border-bottom:1px solid var(--line);height:68px}
+header{border-bottom:1px solid var(--line);min-height:68px;flex-wrap:wrap}
 .brand{white-space:nowrap;font-weight:850;font-size:19px;letter-spacing:1px}
 .brand svg{width:34px;fill:#ff505c}
 .brand span{color:#ff6269;margin-left:-5px}
@@ -105,19 +112,20 @@ footer{color:#8c9cb0;font-size:12px;text-align:center;margin-top:6px;padding:0 8
   #reason{margin-top:5px}
   .eyebrow{margin-bottom:6px}
   #plot{height:254px}
-  header{height:55px}
+  header{min-height:55px}
   .fact{margin-top:10px}
   section.steps{padding:15px 5px}
 }
 @media(max-width:610px){
-  main{padding:0 12px max(20px,env(safe-area-inset-bottom))}
-  header{height:51px}
+  main{padding:env(safe-area-inset-top,0px) max(12px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  header{min-height:51px;padding:6px 0}
   .brand{font-size:16px;gap:7px}
   .brand svg{width:28px}
   .pill{font-size:9px;letter-spacing:.5px;gap:6px;padding:5px 8px}
   .card{border-radius:14px;padding:14px}
   .heading{gap:11px}
   #scenarios{width:100%}
+  #scenarios button{min-height:40px}
   #scenarios button{flex:auto;padding:4px 6px;font-size:12px}
   .signal{padding:13px 15px}
   #reason{font-size:13px;line-height:1.42}
@@ -130,7 +138,7 @@ footer{color:#8c9cb0;font-size:12px;text-align:center;margin-top:6px;padding:0 8
   #move{display:block;width:100%;font-size:11px}
   .chart{margin-top:11px}
   #plot{height:198px;margin-top:4px}
-  .chart button{padding:0 6px;font-size:11px;min-width:34px;min-height:26px}
+  .chart button{padding:0 6px;font-size:11px;min-width:39px;min-height:38px}
   .legend{font-size:11px;gap:13px}
   .times{font-size:11px}
   .rule{margin:13px 0}
@@ -139,9 +147,9 @@ footer{color:#8c9cb0;font-size:12px;text-align:center;margin-top:6px;padding:0 8
   .stats b{font-size:17px}
   .stats .label{font-size:9px;letter-spacing:.3px}
   .controls{margin-top:8px}
-  #scrub{height:30px}
+  #scrub{height:42px;touch-action:pan-y}
   .buttons{flex-wrap:wrap}
-  .buttons button{padding:0 8px;min-height:40px}
+  .buttons button{padding:0 7px;min-height:44px;min-width:42px}
   #play{min-width:77px}
   #jump{font-size:12px}
   #pos{font-size:11px}
@@ -153,9 +161,11 @@ footer{color:#8c9cb0;font-size:12px;text-align:center;margin-top:6px;padding:0 8
 }
 @media(max-width:369px){
   #price{font-size:30px}
+  #scenarios{display:grid;grid-template-columns:1fr 1fr}
+  #jump{flex:1}
   .clock svg{display:none}
   .buttons{gap:4px}
-  .buttons button{padding:0 6px;min-width:34px}
+  .buttons button{padding:0 5px;min-width:38px}
   #play{min-width:68px}
   #jump{font-size:11px}
   .stats b{font-size:15px}
@@ -211,7 +221,7 @@ footer{color:#8c9cb0;font-size:12px;text-align:center;margin-top:6px;padding:0 8
     <div class="controls" id="controls" hidden>
       <div class="rule"></div>
       <div class="row spread"><span id="chartHint">Scrub the final two minutes</span><span id="pos">—</span></div>
-      <input type="range" id="scrub" min="0" max="0" step="1" aria-label="Replay second">
+      <input type="range" id="scrub" min="0" max="0" step="1" aria-label="Replay observation">
       <div class="buttons">
         <button id="play">Play</button>
         <button id="back" aria-label="Previous observation"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h2v12H2zm12 0L5 8l9 6Z"/></svg></button>
@@ -231,13 +241,14 @@ footer{color:#8c9cb0;font-size:12px;text-align:center;margin-top:6px;padding:0 8
   </section>
   <section class="card">
     <div class="row spread"><h2>First break</h2><span class="caps" id="side">—</span></div>
-    <div class="fact">Time · CT <b id="breakAt">—</b></div>
+    <div class="fact">First tick · CT <b id="breakAt">—</b></div>
+    <div class="fact">Index feed delay at break <b id="breakLag">—</b></div>
     <div class="fact">SPX at break <b id="breakPrice">—</b></div>
     <div class="fact">Change since break <b id="points">—</b></div>
     <div class="fact">Next level <b id="target">—</b></div>
     <div class="rule"></div>
     <div class="fact">Next strike in direction <b id="strike">—</b></div>
-    <div class="fact">Nearest ITM at break <b id="itm">—</b></div>
+    <div class="fact">Nearest in-the-money strike <b id="itm">—</b></div>
     <p class="sub quote">The next strike in the move’s direction can start out of the money.</p>
   </section>
   <section class="card">
@@ -248,9 +259,13 @@ footer{color:#8c9cb0;font-size:12px;text-align:center;margin-top:6px;padding:0 8
       <div><span class="label">Ask</span><b id="ask">—</b></div>
       <div><span class="label">Spread</span><b id="spread">—</b></div>
     </div>
+    <div class="fact">Bid at break <b id="entryBid">—</b></div>
     <div class="fact">Ask at break <b id="entryAsk">—</b></div>
-    <div class="fact">One contract at current ask <b id="risk">—</b></div>
-    <p class="sub quote">The entire premium can be lost. Quotes exclude fees and cannot guarantee a fill.</p>
+    <div class="fact">Quote age at break <b id="entryAge">—</b></div>
+    <p class="sub quote" id="quoteIssue" hidden></p>
+    <div class="fact">One contract at shown ask <b id="risk">—</b></div>
+    <div class="fact">Expiry break-even at shown ask <b id="breakeven">—</b></div>
+    <p class="sub quote">Break-even uses SPX settlement. One long contract can lose the full premium. Quotes exclude fees and cannot guarantee a fill.</p>
   </section>
 </div>
 </div>
@@ -258,7 +273,7 @@ footer{color:#8c9cb0;font-size:12px;text-align:center;margin-top:6px;padding:0 8
 <section class="steps">
   <div id="step1"><div class="stepHead"><span id="s1">−2 min</span> Mark the range</div><p class="sub">Track the high and low of the full minute before the final minute.</p></div>
   <div id="step2"><div class="stepHead"><span id="s2">−1 min</span> Watch the first break</div><p class="sub">Above the high marks a call. Below the low marks a put. Touches do not count.</p></div>
-  <div id="step3"><div class="stepHead"><span id="s3">Close</span> Check the reversal</div><p class="sub">A return inside the range is flagged. Crossing the opposite side flags a whipsaw.</p></div>
+  <div id="step3"><div class="stepHead"><span id="s3">Close</span> Stop at the close</div><p class="sub">A return to the boundary voids the setup. If both sides break, record a whipsaw. No second signal.</p></div>
 </section>
 <footer>Paper research only · No orders or notifications · All times Central</footer>
 </main>
@@ -268,6 +283,8 @@ footer{color:#8c9cb0;font-size:12px;text-align:center;margin-top:6px;padding:0 8
 const $ = id=>document.getElementById(id);
 const put = (id,text)=>{$(id).textContent=text};
 const yes = Number.isFinite;
+const positive = v=>yes(v)&&v>0;
+const active = new Set(['WATCH','BUILDING','ARMED','PUT','CALL','REENTRY','WHIPSAW']);
 const num = (v,n=2)=>yes(v)? v.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n}):'—';
 const usd = v=>yes(v)?'$'+num(v):'—';
 const sign = v=>yes(v)?(v>0?'+':'')+num(v):'—';
@@ -277,45 +294,79 @@ const time=new Intl.DateTimeFormat('en-US',{...zone,second:'2-digit'});
 const hm=new Intl.DateTimeFormat('en-US',zone);
 const date=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:zone.timeZone});
 const clock = t =>yes(t)?time.format(t):'—';
+const tickClock=t=>yes(t)?clock(t)+'.'+String(t%1000).padStart(3,'0'):'—';
+const strikeText=k=>num(k,yes(k)&&Math.round(k*1000)%10?3:2);
 const interval = n=>!yes(n)?'—':[Math.floor(n/3600),Math.floor(n/60)%60,n%60].slice(n>=3600?0:1).map(i=>String(i).padStart(2,'0')).join(':');
 const embedded=JSON.parse($('payload').textContent);
-const demo=Array.isArray(embedded?.scenarios)&&embedded.scenarios.length>0;
+const demo=Array.isArray(embedded?.scenarios)&&embedded.scenarios.length>0&&
+  embedded.scenarios.every(s=>Array.isArray(s.frames)&&s.frames.length>0);
 const replayLabel=embedded?.mode==='Recorded replay'?'Recorded replay':'Synthetic replay';
 document.body.dataset.replay=String(demo);
 const labels={CLOSED:'Market closed',WAITING:'Waiting',WATCH:'Watching',BUILDING:'Building range',
-  ARMED:'Range locked',CALL:'Upside break',PUT:'Downside break',REENTRY:'Back inside',WHIPSAW:'Both sides broken',
+  SYNC:'Syncing range',ARMED:'Range locked',CALL:'Upside break',PUT:'Downside break',REENTRY:'Back inside',WHIPSAW:'Both sides broken',
   BLOCKED:'Scan blocked',ENDED:'Session ended',STALE:'Feed stale',OFFLINE:'Disconnected'};
-const tones={CALL:'call',PUT:'put',REENTRY:'caution',WHIPSAW:'caution',BLOCKED:'caution',CLOSED:'quiet',ENDED:'quiet',OFFLINE:'caution',STALE:'caution'};
+const tones={CALL:'call',PUT:'put',SYNC:'caution',REENTRY:'caution',WHIPSAW:'caution',BLOCKED:'caution',CLOSED:'quiet',ENDED:'quiet',OFFLINE:'caution',STALE:'caution'};
 let manualZoom=false, frame={},error='',windowSize=120,view={},frames=[],idx=0,playing=null,speed=4,scenarios=[];
+// Quotes refer to the directional contract pinned at the first break.
+function contractLabel(f){
+  if(!['C','P'].includes(f.side)||!positive(f.strike)||!yes(ms(f.close)))return '';
+  const day=new Date(ms(f.close)).toISOString().slice(2,10).replaceAll('-','');
+  return 'O:SPXW'+day+f.side+String(Math.round(f.strike*1000)).padStart(8,'0');
+}
+function replayOutcome(f){
+  if(f.issue||f.outcome==='INCOMPLETE'||!yes(f.age)||f.age<0||f.age>5||
+     !positive(f.low)||!positive(f.high)||f.low>=f.high)
+    return 'Incomplete session. '+(f.issue||'A reliable result is unavailable.');
+  const outcome=f.whipsaw||f.outcome==='WHIPSAW'?'Whipsaw. Both sides broke.':
+    f.reentered||f.outcome==='REENTRY'?'The first break returned to the range.':
+    f.side==='P'?'First break below the low.':f.side==='C'?'First break above the high.':'Neither boundary broke.';
+  const target=f.target_hit?' The marked level was reached before close.':
+    yes(f.target)?' No marked level was reached.':'';
+  return outcome+target+' No settlement assumed.';
+}
 function render(){
   const f=frame, at=ms(f.at), close=ms(f.close);
-  const lag=demo?0:(Date.now()-at)/1000;
+  const now=demo?at:Date.now();
+  const lag=(now-at)/1000;
   const age=yes(f.age)?f.age+Math.max(0,lag):NaN;
   const closed=['ENDED','CLOSED'].includes(f.phase);
-  const expired=!demo&&yes(close)&&Date.now()>=close&&at<close;
+  const expired=!demo&&!closed&&yes(close)&&now>=close;
   const idle=f.phase==='WAITING'&&!yes(f.price);
-  const stale=!demo&&!closed&&!idle&&(!yes(lag)||lag>5||lag< -1||
-          (yes(f.price)&&(!yes(age)||age>5||f.age<0)));
-  const phase=error?'OFFLINE':expired?'ENDED':stale?'STALE':(f.phase||'WAITING');
+  const needsIndex=active.has(f.phase)||(f.phase==='WAITING'&&!idle);
+  const dataAt=ms(f.event_at);
+  const fresh=positive(f.price)&&yes(close)&&at<close&&yes(age)&&f.age>=0&&age<=5&&
+      (f.event_at==null||(yes(dataAt)&&dataAt<=at&&now-dataAt<=5000));
+  const invalid=needsIndex&&!fresh;
+  const stale=!demo&&!closed&&!idle&&(!yes(lag)||lag>5||lag< -1||invalid);
+  const blockedFlag=needsIndex&&(f.valid===false||f.issue||invalid);
+  const phase=error?'OFFLINE':expired?'ENDED':stale?'STALE':
+      blockedFlag?'BLOCKED':(f.phase||'WAITING');
   const historical=demo&&phase==='ENDED';
-  const blocked=!!error||stale||expired||(closed&&!historical)||phase==='BLOCKED';
+  const blocked=!!error||stale||expired||idle||invalid||(closed&&!historical)||
+      phase==='BLOCKED'||phase==='SYNC';
   const current=blocked?{}:f;
-  const price=current.price;
+  const onlyPrice=blocked&&fresh&&!error&&!stale&&!closed&&!expired;
+  const price=onlyPrice?f.price:current.price;
   const pause=blocked||!yes(price);
-  const reason=error||(expired?'The closing window has ended.':stale?'Waiting for fresh index data.':f.reason);
-  const toEnd=yes(close)&&yes(at)&&!error&&!stale?Math.max(0,Math.ceil((close-(demo?at:Date.now()))/1000)):NaN;
+  const reason=error||(expired?'The closing window has ended.':stale?'Waiting for fresh index data.':
+      blockedFlag?f.issue||'A complete signal is unavailable.':f.reason);
+  const toEnd=yes(close)&&yes(at)&&!error&&!stale?Math.max(0,Math.ceil((close-now)/1000)):NaN;
   const left=closed||expired?0:idle?NaN:toEnd;
-  const tone=tones[phase]||'watch';
-  document.body.dataset.tone=tone;
-  put('mode',demo?replayLabel:error?'Offline':closed||expired?'Closed':pause?'Waiting for feed':'Paper stream');
+  document.body.dataset.tone=tones[phase]||'watch';
+  put('mode',demo?replayLabel:error?'Offline':closed||expired?'Closed':onlyPrice?'Price only':pause?'Waiting for feed':'Paper stream');
   $('mode').dataset.state=demo?'demo':pause?'paused':'stream';
-  $('notice').hidden=!(error||stale);
-  put('notice',error?'No connection. No current quote or signal.':'The ticker stopped updating. Quotes and setup are hidden.');
+  const lastFrame=demo&&idx===frames.length-1;
+  const partial=lastFrame&&!closed;
+  $('notice').hidden=!(error||stale||partial);
+  put('notice',error?'No connection. No current quote or signal.':
+    partial?'Recording stopped before the close. Final result unknown.':
+    'Fresh data unavailable. Quotes and setup are hidden.');
   put('phase',labels[phase]||'Waiting');
-  put('reason',historical&&replayLabel==='Synthetic replay'?(f.side?(f.target_hit?'Marked level reached before close.':'First break recorded. No level hit before close.'):'No break before close.')+' No settlement assumed.':reason||'Waiting for market data.');
-  put('eventTime',phase==='BUILDING'?'Forming':historical?'Replay ended':!blocked&&yes(f.high)&&yes(f.low)?'Locked':'');
+  put('reason',historical?replayOutcome(f):reason||'Waiting for market data.');
+  put('eventTime',phase==='BUILDING'?'Forming':historical?'Replay ended':
+    ['REENTRY','WHIPSAW'].includes(phase)?'Voided':!blocked&&yes(f.high)&&yes(f.low)?'Locked':'');
   put('price',num(price));
-  const distance=yes(price)&&yes(f.low)&&yes(f.high)?(price>f.high?price-f.high:price<f.low?price-f.low:0):NaN;
+  const distance=!blocked&&yes(price)&&yes(f.low)&&yes(f.high)?(price>f.high?price-f.high:price<f.low?price-f.low:0):NaN;
   put('move',!yes(distance)?'':distance===0?(phase==='BUILDING'?'Reference minute':'Inside range'):num(Math.abs(distance))+(distance>0?' above high':' below low'));
   $('move').style.color=distance>0?'var(--call)':distance<0?'var(--put)':'var(--muted)';
   put('remain',interval(left));
@@ -329,57 +380,77 @@ function render(){
   put('source',f.source||'SPX feed unavailable');
   put('age',!yes(age)||error||expired||closed?'—':(demo?'Sample age ':'Index age ')+num(age,1)+'s');
   put('side',current.side==='P'?'Put ↓':current.side==='C'?'Call ↑':'—');
-  put('breakAt',clock(ms(current.break_at)));
+  put('breakAt',tickClock(ms(current.break_at)));
+  const latency=ms(current.break_received)-ms(current.break_at);
+  put('breakLag',yes(latency)&&latency>=0?num(latency,0)+' ms':'—');
   put('breakPrice',num(current.break_price));
   put('points',sign(current.points));
   put('target',yes(current.target)?num(current.target)+(current.target_hit?' · Hit':''):current.side?'Unset':'—');
-  put('strike',num(current.strike));
-  put('itm',num(current.itm));
-  const q=current.option;
+  put('strike',strikeText(current.strike));
+  put('itm',strikeText(current.itm));
+  const expected=contractLabel(current);
+  const matched=!!expected&&current.contract===expected;
+  const q=historical?null:current.option;
   const qa=yes(q?.age)?q.age+Math.max(0,lag):NaN;
-  const quote=q&&yes(qa)&&qa<=2&&q.age>=0&&yes(q.bid)&&yes(q.ask)&&q.bid>0&&q.ask>q.bid?q:{};
+  const quote=matched&&q?.symbol===expected&&yes(qa)&&qa<=2&&q.age>=0&&yes(q.bid)&&yes(q.ask)&&q.bid>0&&q.ask>q.bid?q:{};
   put('quoteState',quote.symbol?num(qa,1)+'s old':q?'Quote withheld':'No quote');
-  put('symbol',quote.symbol||(blocked?'Quote unavailable':'Waiting for a listed contract'));
+  put('symbol',matched?expected:blocked?'Quote unavailable':current.side?'No verified next strike':'Waiting for the first break');
+  const issue=(q&&!quote.symbol?'No matching fresh two-sided quote.':
+    expected&&!matched?'The listed contract does not match the break.':current.quote_issue||'');
+  put('quoteIssue',issue);
+  $('quoteIssue').hidden=!issue;
   put('bid',usd(quote.bid));put('ask',usd(quote.ask));put('spread',usd(quote.ask-quote.bid));
-  put('entryAsk',usd(current.entry_ask));put('risk',usd(quote.ask*100));
+  const entry=matched&&yes(current.entry_age)&&current.entry_age>=0&&current.entry_age<=2&&
+    positive(current.entry_bid)&&positive(current.entry_ask)&&current.entry_bid<current.entry_ask&&
+    current.entry_bid>=current.entry_ask*.9-1e-10;
+  put('entryAge',entry?num(current.entry_age,3)+' s':'—');
+  put('entryBid',entry?usd(current.entry_bid):'—');
+  put('entryAsk',entry?usd(current.entry_ask):'—');
+  put('risk',usd(quote.ask*100));
+  const be=quote.symbol?current.strike+(current.side==='P'?-quote.ask:quote.ask):NaN;
+  put('breakeven',positive(be)?strikeText(be):'—');
   for(let i=1;i<=3;i++){
     put('s'+i,yes(close)?hm.format(close-(3-i)*60000)+' CT':['−2 min','−1 min','Close'][i-1]);
-    $('step'+i).dataset.current=String(!blocked&&left<=120&&i===(left>60?1:current.side?3:2));
+    $('step'+i).dataset.current=String((historical||expired)?i===3:!blocked&&left<=120&&i===(left>60?1:2));
   }
   if(demo){
     $('scrub').value=idx;
-    $('scrub').setAttribute('aria-valuetext',clock(at)+' CT');
+    $('scrub').setAttribute('aria-valuetext',tickClock(at)+' CT');
+    $('scrub').disabled=$('play').disabled=$('speed').disabled=frames.length<2;
     put('play',playing?'Ⅱ  Pause':idx===frames.length-1?'↻  Replay':'▶  Play');
     put('speed',speed+'×');
     $('back').disabled=idx<1;
     $('next').disabled=idx>=frames.length-1;
     put('pos',(idx+1)+' / '+frames.length);
     const event=nextEvent();
-    put('jump',event?.label||'No break');
+    put('jump',event?.label||(yes(ms(current.break_at))?'At break':'No event'));
     $('jump').disabled=!event;
   }
-  view={f:current, at, close, blocked, phase};
+  view={f:current, at, close, blocked, phase, onlyPrice};
   if(!demo&&!manualZoom)zoom(yes(left)&&left>120?600:120);
   else draw();
 }
 function draw(){
-  const {f,at,close,blocked,phase}=view;
+  const {f,at,close,blocked,phase,onlyPrice}=view;
   const svg=$('plot'),w=svg.clientWidth,h=svg.clientHeight;
   const start=close-windowSize*1000,ref=close-120000,endRef=close-60000;
   const left=5,right=w-61,top=28,bottom=h-26;
-  if(w<170||h<130)return;
+  if(w<170||h<130){svg.innerHTML='';return}
   const x=t=>left+(right-left)*(t-start)/(close-start);
   const trail=(Array.isArray(f?.trail)?f.trail:[]).filter(Array.isArray)
       .map(([when,p])=>[ms(when),p]).filter(([t,p])=>yes(p)&&t>=start&&t<=at&&t<=close);
-  if(!blocked&&yes(f?.price)&&!trail.length&&at>=start&&at<=close)trail.push([at,f.price]);
+  const latest=ms(f?.event_at), latestAt=yes(latest)?latest:at;
+  if(!blocked&&yes(f?.price)&&!trail.length&&latestAt>=start&&latestAt<=at&&latestAt<close)
+    trail.push([latestAt,f.price]);
   const label=(a,b,s,anchor='start',color='#94a6ba',size=10)=>'<text x="'+a+'" y="'+b+'" text-anchor="'+anchor+'" font-family="var(--mono)" font-size="'+size+'" fill="'+color+'">'+s+'</text>';
   if(!trail.length){
-    svg.innerHTML=label(w/2,h/2,blocked?'No active price feed':yes(close)&&at<start?'Waiting for this window':'Waiting for index data','middle','#9fb0c5',12);
+    svg.innerHTML=label(w/2,h/2,onlyPrice?'Price only · range unavailable':blocked?'No active price feed':yes(close)&&at<start?'Waiting for this window':'Waiting for index data','middle','#9fb0c5',12);
     return;
   }
   const vals=trail.map(([t,p])=>p);
   if(yes(f.high))vals.push(f.high);
   if(yes(f.low))vals.push(f.low);
+  if(yes(f.break_price)&&ms(f.break_at)<=at&&ms(f.break_at)>=start)vals.push(f.break_price);
   const a=Math.min(...vals),b=Math.max(...vals),span=Math.max(b-a,.5)*1.18,mid=(a+b)/2;
   const y=p=>top+(bottom-top)*(.5+(mid-p)/span);
   const color='var(--accent)', elements=[
@@ -407,7 +478,7 @@ function draw(){
     line(rangeX,y(f.low),right,y(f.low),'#ff737baa','5 4');
   }
   line(watchX,top,watchX,bottom,'#88a2bd88','3 4');
-  const ticks=w<520?2:4;
+  const ticks=w<290?1:w<520?2:4;
   for(let i=0;i<=ticks;i++){
     const t=start+(close-start)*i/ticks;
     elements.push(label(x(t),h-7,windowSize===600?hm.format(t):clock(t),!i?'start':i===ticks?'end':'middle'));
@@ -462,13 +533,13 @@ function play(){
   run();
 }
 function nextEvent(){
-  const first=frames.findIndex(f=>yes(ms(f.break_at)));
+  const first=frames.findIndex(f=>yes(ms(f.break_at))&&ms(f.break_at)<=ms(f.at));
   if(first<0)return null;
   if(idx>=first){
     const i=frames.findIndex((f,j)=>j>idx&&(['WHIPSAW','REENTRY'].includes(f.phase)&&frames[j-1].phase!==f.phase||f.target_hit&&!frames[j-1].target_hit));
     if(i>=0)return {i,label:frames[i].phase==='WHIPSAW'?'Both sides':frames[i].phase==='REENTRY'?'Reentry':'Next level'};
   }
-  return {i:first,label:'First break'};
+  return idx===first?null:{i:first,label:'First break'};
 }
 function choose(i){
   stop();
@@ -501,6 +572,7 @@ function setupDemo(){
   $('next').onclick=()=>seek(idx+1);
   $('jump').onclick=()=>{const event=nextEvent();if(event)seek(event.i)};
   $('plot').onclick=e=>{
+    if(!yes(ms(frame.close)))return;
     const box=$('plot').getBoundingClientRect();
     const ratio=Math.max(0,Math.min(1,(e.clientX-box.left-5)/(box.width-66)));
     const timestamp=ms(frame.close)-windowSize*1000*(1-ratio);
@@ -511,16 +583,18 @@ function setupDemo(){
   choose(0);
 }
 async function poll(){
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),1900);
   try{
-    const controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),1900);
-    const r=await fetch('/ticker.json',{cache:'no-store',signal:controller.signal}).finally(()=>clearTimeout(timeout));
+    const r=await fetch('/ticker.json',{cache:'no-store',signal:controller.signal});
     if(!r.ok)throw Error();
     const data=await r.json();
-    if(data.mode!=='Paper stream'||!data.frame||!yes(ms(data.frame.at)))throw Error();
+    if(data.mode!=='Paper stream'||!data.frame||!yes(ms(data.frame.at))||
+       !Object.hasOwn(labels,data.frame.phase))throw Error();
     frame=data.frame;
     error='';
   }catch{error='The local SPX ticker is unavailable.'}
+  finally{clearTimeout(timeout)}
   render();
   setTimeout(poll,500);
 }
@@ -530,10 +604,15 @@ else if(location.protocol==='file:'){
   render();
 }else{
   poll();
+  // Revalidate a resumed iPhone tab before displaying an old price or contract.
+  window.addEventListener('pageshow',render);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
   setInterval(()=>{
     if(error||!yes(ms(frame.at)))return;
     const lag=(Date.now()-ms(frame.at))/1000;
-    if(lag>5||frame.age+lag>5||frame.option?.age+lag>2||Date.now()>=ms(frame.close))render();
+    const deadline=ms(frame.close);
+    if(lag>5||lag< -1||frame.age+lag>5||Date.now()-ms(frame.event_at)>5000||frame.option?.age+lag>2||
+       (yes(deadline)&&Date.now()>=deadline))render();
   },250);
 }
 </script>

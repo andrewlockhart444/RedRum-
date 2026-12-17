@@ -7,6 +7,10 @@ from math import isfinite
 from chain import symbol
 from sessions import CT, bounds
 
+MAX_QUOTE_AGE = 2
+MAX_TICK_DELAY = 3
+MAX_INDEX_GAP = 5
+
 
 def ct(stamp):
     return datetime.fromtimestamp(stamp, CT).isoformat(timespec='milliseconds')
@@ -24,14 +28,19 @@ def adjacent(strikes, price, side):
     return (below, above) if side == 'P' else (above, below)
 
 
-def fresh_quote(quotes, name, stamp):
+def fresh_quote(quotes, name, stamp, *, received=None):
+    """Check both event time and the time at which the observer could first act."""
     if name is None or name not in quotes:
         return None
-    t, bid, ask = quotes[name]
-    if (not valid_price(bid) or not valid_price(ask) or bid >= ask
-            or not 0 <= stamp - t <= 2):
+    value = quotes[name]
+    if not isinstance(value, (tuple, list)) or len(value) != 3:
         return None
-    return dict(symbol=name, bid=bid, ask=ask, age=round(stamp-t, 3))
+    t, bid, ask = value
+    received = stamp if received is None else received
+    if (type(t) not in (float, int) or not valid_price(bid) or not valid_price(ask)
+            or bid >= ask or not t <= stamp <= received or received - t > MAX_QUOTE_AGE):
+        return None
+    return dict(symbol=name, bid=bid, ask=ask, age=round(received-t, 3))
 
 
 def idle(now):
@@ -43,7 +52,7 @@ def idle(now):
     return dict(at=local.isoformat(), close=hours[1].isoformat() if hours else None,
                 phase="WAITING" if open_now else "CLOSED", source="Massive · I:SPX",
                 reason="Waiting for the index stream" if open_now else "Outside the regular session",
-                trail=[], price=None, age=None)
+                trail=[], price=None, age=None, valid=False)
 
 
 class ClosingStudy:
@@ -62,16 +71,20 @@ class ClosingStudy:
         self.trail = deque(maxlen=2000)
         self.last = self.price = self.low = self.high = self.error = None
         self.side = self.break_at = self.break_price = None
-        self.strike = self.itm = self.contract = self.entry_ask = self.target = None
+        self.strike = self.itm = self.contract = self.entry_bid = self.entry_ask = self.target = None
+        self.entry_age = self.break_received = None
         self.target_hit = self.reentered = self.whipsaw = False
         self.reason_entry = None
 
     def interrupt(self, now, why="Index connection interrupted"):
-        if self.start <= now < self.close and not self.error:
+        if now >= self.close:
+            return  # Disconnect on teardown must not erase the last valid observation.
+        if self.start <= now and not self.error:
             self.error = why
         self.last = self.price = None
 
-    def _first_break(self, stamp, price, side, quotes):
+    def _first_break(self, stamp, price, side, quotes, received):
+        self.break_received = received
         self.side, self.break_at, self.break_price = side, stamp, price
         self.strike, self.itm = adjacent(self.chain.get(side, []), price, side)
         self.target = adjacent(self.levels, price, side)[0]
@@ -79,19 +92,25 @@ class ClosingStudy:
             self.reason_entry = "No verified next strike"
             return
         self.contract = symbol(self.day, side, self.strike)
-        quote = fresh_quote(quotes, self.contract, stamp)
+        quote = fresh_quote(quotes, self.contract, stamp, received=received)
         if not quote:
             self.reason_entry = "No fresh quote at the break"
         elif (quote['ask']-quote['bid']) / quote['ask'] > .10 + 1e-10:
             self.reason_entry = "Spread above 10% of ask"
         else:
-            self.entry_ask = quote['ask']
+            self.entry_bid, self.entry_ask, self.entry_age = quote['bid'], quote['ask'], quote['age']
 
     def on_tick(self, stamp, price, received, quotes):
         """Consume every ordered SPX index event, including multiple updates per scan."""
-        if not self.open <= stamp < self.close or received >= self.close:
+        if not self.open <= stamp < self.close:
             return
-        if (not valid_price(price) or not 0 <= received-stamp <= 3):
+        if received >= self.close:
+            # A late pre-close observation may change the apparent first break.
+            # It must never create a signal or be silently counted as no break.
+            if stamp >= self.start and not (stamp == self.last and price == self.price):
+                self.error = self.error or "Pre-close index update arrived after the cutoff"
+            return
+        if not valid_price(price) or not 0 <= received-stamp <= MAX_TICK_DELAY:
             self.interrupt(received, "Delayed, future or invalid index tick")
             return
         if self.last is not None and stamp <= self.last:
@@ -99,7 +118,7 @@ class ClosingStudy:
                 self.interrupt(received, "Index event order is ambiguous")
             return
         if stamp >= self.start:
-            if (self.last is None and stamp != self.start) or (self.last is not None and stamp - self.last > 5):
+            if (self.last is None and stamp != self.start) or (self.last is not None and stamp - self.last > MAX_INDEX_GAP):
                 self.error = self.error or "Incomplete SPX coverage around the closing range"
         self.price, self.last = price, stamp
         if stamp >= self.close-600:
@@ -115,7 +134,7 @@ class ClosingStudy:
             return
         side = 'P' if price < self.low else 'C' if price > self.high else None
         if self.side is None and side:
-            self._first_break(stamp, price, side, quotes)
+            self._first_break(stamp, price, side, quotes, received)
         elif self.side:
             if side is None:
                 self.reentered = True
@@ -125,9 +144,33 @@ class ClosingStudy:
                 if (price <= self.target if self.side == 'P' else price >= self.target):
                     self.target_hit = True
 
+    def _final_issue(self):
+        if self.error:
+            return self.error
+        if self.last is None or not 0 < self.close - self.last <= MAX_INDEX_GAP:
+            return "Missing fresh index data at the close"
+        if self.low is None or self.low >= self.high:
+            return "Missing or flat reference range"
+        return None
+
+    def _outcome(self):
+        if self._final_issue():
+            return "INCOMPLETE"
+        if self.whipsaw:
+            return "WHIPSAW"
+        if self.reentered:
+            return "REENTRY"
+        return {"P": "PUT", "C": "CALL", None: "NO_BREAK"}[self.side]
+
     def _status(self, now, fresh):
         if now >= self.close:
-            return "ENDED", "Session ended · no expiration fill or settlement assumed"
+            issue = self._final_issue()
+            if issue:
+                return "ENDED", "Incomplete session · " + issue
+            detail = {"WHIPSAW": "Both boundaries broke", "REENTRY": "Price returned to the range",
+                      "PUT": "First break below the low", "CALL": "First break above the high",
+                      "NO_BREAK": "No break observed"}
+            return "ENDED", detail[self._outcome()] + " · no settlement assumed"
         if now < self.open:
             return "CLOSED", "Outside the regular session"
         if self.error:
@@ -140,6 +183,8 @@ class ClosingStudy:
             return "WATCH", "Waiting for the reference minute"
         if now < self.trigger:
             return "BUILDING", "Collecting the high and low · still forming"
+        if self.last < self.trigger:
+            return "SYNC", "Waiting for a final-minute index tick to confirm the range"
         if self.low is None or self.high <= self.low:
             return "BLOCKED", "No usable reference range"
         if self.whipsaw:
@@ -154,12 +199,19 @@ class ClosingStudy:
 
     def frame(self, now, quotes, *, history=True):
         age = now - self.last if self.last is not None else None
-        fresh = age is not None and 0 <= age <= 5 and self.open <= now < self.close
+        fresh = age is not None and 0 <= age <= MAX_INDEX_GAP and self.open <= now < self.close
         phase, reason = self._status(now, fresh)
         quote = fresh_quote(quotes, self.contract, now) if fresh and not self.error else None
+        ended = phase == "ENDED"
         return dict(at=ct(now), close=ct(self.close), source=self.source,
                     phase=phase, reason=reason, price=self.price if fresh else None,
-                    reentered=self.reentered, whipsaw=self.whipsaw, issue=self.error,
+                    valid=fresh and phase not in ("SYNC", "BLOCKED"),
+                    outcome=self._outcome() if ended else None,
+                    issue=self._final_issue() if ended else self.error,
+                    reentered=self.reentered, whipsaw=self.whipsaw,
+                    contract=self.contract, entry_bid=self.entry_bid, entry_age=self.entry_age,
+                    quote_issue=self.reason_entry,
+                    break_received=ct(self.break_received) if self.side else None,
                     event_at=ct(self.last) if self.last is not None else None,
                     age=round(age, 3) if age is not None else None, low=self.low, high=self.high,
                     break_at=ct(self.break_at) if self.side else None, break_price=self.break_price,

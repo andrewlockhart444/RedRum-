@@ -88,6 +88,17 @@ class ReferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             fetch_chain(DAY, "dummy")
 
+    def test_duplicate_reference_fields_rejected(self):
+        original = page(PUT, CALL)
+        corrupt = (
+            original.replace(b'"status":', b'"status":"ERROR","status":'),
+            original.replace(b'"strike_price":', b'"strike_price":123,"strike_price":'),
+        )
+        for bad in corrupt:
+            self.response.read.return_value = bad
+            with self.assertRaises(ValueError):
+                fetch_chain(DAY, "dummy")
+
     def test_bad_contract_invalidates_entire_chain(self):
         for patch_row in ({"expiration_date": "2027-01-07"}, {"underlying_ticker": "SPY"},
                           {"contract_type": "call"}, {"strike_price": 6975.1},

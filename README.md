@@ -6,6 +6,8 @@ A read-only Python worker for studying whether a support break, failed retest an
 
 Use the separate [SPXW closing range study](CLOSING.md) for the 2:58–2:59 p.m. Central setup. It observes both directions on incoming index updates, records reversals and adds an optional chain lookup. Open [the TradingView guide](TRADINGVIEW.md) for the chart-based version. For four offline examples run `python worker.py closing-demo` and open `closing-replay.html`. The study does not modify the regular scanner’s five-minute cutoff or push rules.
 
+Run `python build_live.py` to create **RedRum-Live.html**. Open it in a browser for the Central countdown, chart links, manual range and break-even calculator, and a copy of the indicator. The embedded chart is view-only and can be delayed or unavailable. Automatic detection requires the Python worker with live data or the separately installed TradingView indicator.
+
 ## Try it in one minute
 
 Use Python 3.11+ with the IANA time zone database. On systems without zone data, install the requirements first.
@@ -20,6 +22,8 @@ Open `redrum-replay.html` in a browser. **First event** jumps to the initial bre
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
+
+With Node 18+ run `node tests/live_ui.cjs` and `node tests/closing_ui.cjs` to exercise the display logic offline. These use simulated browser objects. Check actual phone layout, TradingView compilation, real-time feed access and delivery separately.
 
 ## Connect an authorized data feed
 

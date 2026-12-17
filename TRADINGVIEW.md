@@ -10,6 +10,18 @@ This read-only overlay uses the one-minute candles on the selected chart. It can
 4. For optional paper notifications, set the indicator inputs **before** creating an alert. Select the indicator in **Create alert**, then choose **Any alert() function call**. For mobile delivery, select app notification and enable [TradingView notifications on the phone](https://www.tradingview.com/support/solutions/43000474389-how-to-receive-phone-notifications-for-alerts/). Recreate the alert after changing code, settings, symbol or interval. TradingView stores its own snapshot.
 5. Start the chart and create the alert **before** the reference minute. The first live update must arrive within five seconds of its start. During the reference and final minutes a gap over five seconds mutes further alerts for the rest of the session. The same applies to a late start or backward clock jump. These checks use script execution time. They cannot prove how recent a quote is. Verify chart compilation and feed timeliness before relying on any indication.
 
+## One-line phone alerts
+
+In **Settings → Inputs** enable **Also alert on a first break above the high** and **Compact SPXW phone alerts**. Create one alert using **Any alert() function call** and **Notify in App**. Replace any old alert to avoid duplicates. Choose a name such as “SPX final minute · paper” so the notification is easy to identify.
+
+| First strict SPX crossing in the final minute | Message |
+| --- | --- |
+| Above the previous minute’s high | 🟢 SPXW CALLS |
+| Below the previous minute’s low | 🔴 SPXW PUTS |
+| Only a touch, no break, ambiguous order or muted feed | Silent |
+
+The short message describes an SPX observation. It carries no quote, expiration, fill or confirmation from the separate scanner. Check the alert timestamp. Ignore messages that arrive after the window, after a reversal or from a delayed chart. Compact mode only changes the text. With the upside setting off, a first upside break stays silent and consumes the session's event. TradingView delivers its own messages separately from ChatGPT.
+
 ## Read the panel
 
 | Phase | Regular close, Central | Scheduled early close, Central |
@@ -21,7 +33,7 @@ This read-only overlay uses the one-minute candles on the selected chart. It can
 
 The ten-minute shading is context. **H / L so far** shows a developing range. A missing or flat reference candle cannot arm the study. The two range levels use only the completed penultimate minute, including its wicks. A touch alone does nothing. The first move below its low is the put side. The first move above its high is the call side. An upward break consumes the only event even in bearish-only mode. Enable **Also alert on a first break above the high** to allow either direction.
 
-A move back to the boundary or inside the range voids the displayed setup. A break of both sides is a whipsaw. Neither can issue a second alert or retract an earlier notification. The panel keeps the original break time and price for review during the final minute, and hides grid values when the setup is void. The deadline in a notification is a cutoff. Disregard late messages. The completed-bar triangles denote single-side excursions. **BOTH ?** means both levels traded through and one-minute OHLC alone cannot establish the sequence. Reloading a chart cannot reconstruct the exact intrabar trigger price or alert history.
+A move back to the boundary or inside the range voids the displayed setup. A break of both sides is a whipsaw. Neither can issue a second alert or retract an earlier notification. The panel keeps the original break time and price for review during the final minute, and hides grid values when the setup is void. The full message includes a cutoff. Disregard late messages. The completed-bar triangles denote single-side excursions. **BOTH ?** means both levels traded through and one-minute OHLC alone cannot establish the sequence. Reloading a chart cannot reconstruct the exact intrabar trigger price or alert history.
 
 The two grid values are illustrations. At a hypothetical downside break of 6,979.85 with five-point spacing, the next lower strike is 6,975. That put would be **out of the money** at that price. The nearest strictly in-the-money grid put is 6,980. The logic reverses for calls and advances one full step at an exact grid point. Confirm actual expiration, available strikes, bid/ask and cutoff in an authorized chain. The example does not define a reproducible exit level. Neither grid implies an exit, a fill or a profit.
 

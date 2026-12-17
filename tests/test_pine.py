@@ -40,7 +40,14 @@ class PineStaticTests(unittest.TestCase):
         self.assertIn("includeUp = input.bool(false", SOURCE)
         self.assertIn("if newEvent and (firstSide == -1 or includeUp)", SOURCE)
         self.assertEqual(re.findall(r"^\s*alert\((.*)\)$", SOURCE, re.MULTILINE),
-                         ["note, alert.freq_once_per_bar"])
+                         ["compact ? brief : note, alert.freq_once_per_bar"])
+
+    def test_compact_alert_only_changes_message(self):
+        self.assertIn('compact = input.bool(false, "Compact SPXW phone alerts"', SOURCE)
+        self.assertIn('firstSide := up ? 1 : -1', SOURCE)
+        self.assertIn('string brief = firstSide == 1 ? "🟢 SPXW CALLS" : "🔴 SPXW PUTS"', SOURCE)
+        self.assertEqual(len(re.findall(r"\bcompact\b", SOURCE)), 3)
+        self.assertIn('alert(compact ? brief : note, alert.freq_once_per_bar)', SOURCE)
 
     def test_previous_candle_and_live_coverage_guards(self):
         for guard in (

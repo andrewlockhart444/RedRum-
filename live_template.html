@@ -116,8 +116,10 @@ footer{margin-top:24px;padding-top:15px;border-top:1px solid var(--line);flex-wr
 <ol class="help">
 <li>Use a standard 1-minute SPX chart. Verify the source and real-time status.</li>
 <li>Paste the indicator into Pine Editor. Save and select <b>Add to chart</b>.</li>
-<li>For phone notifications choose <b>Any alert() function call</b> and enable app delivery before the reference minute.</li>
+<li>For both directions, enable <b>Also alert on a first break above the high</b>. Turn on <b>Compact SPXW phone alerts</b> for one-line messages.</li>
+<li>Before the range minute, create one TradingView alert with <b>Any alert() function call</b> and <b>Notify in App</b>.</li>
 </ol>
+<p class="sub">Message examples · 🟢 SPXW CALLS for a first break above, 🔴 SPXW PUTS for a first break below. Check the notification time and ignore late messages. These are chart observations only.</p>
 <button id="copyStudy" type="button">Copy indicator</button>
 <details id="studyDetails"><summary style="cursor:pointer;color:#abcaff;font-size:13px">View or select the script</summary>
 <textarea readonly spellcheck="false" aria-label="TradingView Pine Script" id="pine" style="display:block;border:1px solid #39434e;border-radius:8px;margin-top:10px;background:#0b0e13;color:#e1eefc;font:13px/1.55 var(--mono);white-space:pre;width:100%;height:180px;padding:10px">%%PINE%%</textarea></details>

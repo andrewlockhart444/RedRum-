@@ -6,6 +6,7 @@ const string CT = "America/Chicago"
 const int MINUTE_MS = 60000
 const int MAX_GAP_MS = 5000
 bool includeUp = input.bool(false, "Also alert on a first break above the high")
+bool compact = input.bool(false, "Compact SPXW phone alerts", tooltip="Only the direction of the first SPX range break. Enable the upside option above for both sides. Check the alert time before interpreting a message. No option quote or order.")
 float gridSize = input.float(5.0, "Illustrative strike spacing", minval=0.5, step=0.5)
 bool showWindow = input.bool(true, "Shade the final ten minutes")
 bool showHistory = input.bool(true, "Show completed-bar range tests")
@@ -99,7 +100,8 @@ if newEvent and (firstSide == -1 or includeUp)
     note += " | Window ends " + str.format_time(deadline, "HH:mm:ss", CT) + " CT"
     note += " | " + sideText + " at " + fmt(firstPrice) + " | H " + fmt(hi) + " L " + fmt(lo)
     note += " | Grid only " + fmt(directional) + " | ITM grid " + fmt(itm) + " | No option quote or order"
-    alert(note, alert.freq_once_per_bar)
+    string brief = firstSide == 1 ? "🟢 SPXW CALLS" : "🔴 SPXW PUTS"
+    alert(compact ? brief : note, alert.freq_once_per_bar)
 
 // Historical markers only describe a completed bar's extremes. Tick order is unknown.
 color mint = #4BD7AE
@@ -159,4 +161,4 @@ if barstate.islast
     row(6, "First break CT", observed, statusColor)
     row(7, "Directional grid", validEvent ? fmt(directional) : "—", amber)
     row(8, "ITM grid", validEvent ? fmt(itm) : "—", muted)
-    row(9, "Alert filter", includeUp ? "Both directions" : "Bearish only", muted)
+    row(9, "Alert filter", (includeUp ? "Both sides" : "Bearish only") + (compact ? " • Short text" : ""), muted)

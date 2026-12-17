@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Red Rum Ω · SPXW paper scanner</title>
+<style>
+*{box-sizing:border-box}
+:root{--text:#f3f5f8;--dim:#a0acba;--low:#818e9e;--line:#2b3038;--red:#ff6265;--mint:#7adebe;--tone:#bbc6d4;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+html{background:#0b0d11;color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+body{margin:0;background:radial-gradient(ellipse at 20% -20%,#48202a44,transparent 50%);min-height:100vh}
+body[data-state=ARMED]{--tone:#ffc86b}
+body[data-state=PAPER_RED]{--tone:var(--red)}
+main{max-width:1270px;margin:auto;padding:0 3% 26px}
+header,.flex,.brand,.tools,.legend,.title,.tag,.fact{display:flex;align-items:center;gap:10px}
+header,.between,.title,.fact{justify-content:space-between}
+header{padding:22px 0;border-bottom:1px solid var(--line)}
+.brand{font-size:20px;font-weight:900;letter-spacing:1px;white-space:nowrap}
+.brand svg{width:35px;height:32px}
+.brand i{font-style:normal;color:var(--red);margin-left:-6px}
+.label,.tag{font:600 11px/1.35 var(--mono);text-transform:uppercase;letter-spacing:1px;color:var(--dim)}
+.tag{padding:6px 10px;background:#1e242b;border:1px solid #333b47;border-radius:6px;color:#d6dee9;white-space:nowrap;gap:7px}
+.tag:before,.dot{content:"";display:inline-block;width:6px;height:6px;background:currentColor;border-radius:50%}
+.tag:before{color:#9acafa}
+.sub{font-size:13px;line-height:1.45;color:var(--dim)}
+#status{overflow-wrap:anywhere}
+.meta{margin:18px 0;flex-wrap:wrap;gap:6px}
+#at{color:#cfdae5;letter-spacing:.35px}
+.grid{display:grid;grid-template-columns:minmax(0,1.87fr) minmax(325px,1fr);gap:16px;align-items:start}
+.col{display:grid;gap:16px;min-width:0}
+section{background:#14171d;border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}
+#signal{background:linear-gradient(115deg,color-mix(in srgb,var(--tone) 9%,#14171d),#14171d 75%)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,2.5vw,33px);letter-spacing:-1px;color:var(--tone);line-height:1.15}
+h2{font-size:17px;letter-spacing:-.35px;font-weight:600}
+#reason{margin-top:14px;font-size:15px;color:#d9e0eb;line-height:1.45;overflow-wrap:anywhere}
+#score{font-size:30px;font-weight:650;letter-spacing:-1px}
+.big{font-size:clamp(31px,3vw,39px);font-weight:600;letter-spacing:-1.35px;line-height:1.25}
+#priceBox{margin-top:5px;gap:12px;flex-wrap:wrap}
+#delta{font:500 13px var(--mono);letter-spacing:-.3px;color:var(--dim)}
+.sep{height:1px;background:var(--line);margin:18px 0}
+#plot{width:100%;height:296px;margin:9px 0 0;display:block;cursor:crosshair;touch-action:pan-y;overflow:visible}
+.legend{gap:18px;font:12px var(--mono);flex-wrap:wrap;color:var(--dim);margin:8px 0 18px}
+.legend span:before{content:"";display:inline-block;width:12px;vertical-align:middle;margin-right:6px;border-top:2px solid var(--red)}
+.legend span:nth-child(2):before{border-top:2px dashed #efbb6b}
+.legend span:last-child:before{border-top:6px solid #66778e}
+button{font:600 13px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--text);background:#222731;border:1px solid #363e49;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;min-width:40px;height:39px;padding:0 11px;transition:background .15s}
+button:hover{background:#373d47}
+:focus-visible{outline:2px solid #9bcef9;outline-offset:3px}
+button:disabled{opacity:.45;cursor:default}
+#play{background:#f2f4f7;border-color:#f2f4f7;color:#14171c;font-weight:650;min-width:91px}
+#play:hover{background:#ccd8ea}
+button svg{width:16px;height:16px;fill:currentColor;flex-shrink:0}
+.tools{gap:7px}
+#slider{flex:1;width:50%;accent-color:var(--red);cursor:pointer;min-height:31px;margin:0 6px}
+#pos{white-space:nowrap;color:#e1e5ee;font:12px var(--mono)}
+#jump{padding:0 10px;height:34px;font-weight:550;line-height:1.2}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}
+.metric{display:grid;gap:7px}
+.metric b{font-size:21px;font-weight:580;letter-spacing:-.55px}
+.metric .label{font-size:10px;letter-spacing:.7px}
+.fact{font-size:14px;line-height:1.4;gap:14px;color:#d1d7df;margin-top:12px}
+.fact b{font:500 14px var(--mono);text-align:right;color:var(--text)}
+#checks .fact{margin-top:11px;justify-content:start;gap:11px}
+.pass,.fail{color:var(--mint);border-radius:50%;background:#1c3935;width:17px;height:17px;flex-shrink:0;display:grid;place-items:center;font-size:12px}
+.fail{color:#f0c28a;background:#393127}
+#progress{height:5px;background:#343c49;border-radius:10px;margin:18px 0 9px;overflow:hidden}
+#progress div{height:100%;background:var(--tone)}
+#symbol{font:13px/1.45 var(--mono);color:#d2dae5;overflow-wrap:anywhere}
+#warning{background:#382b1c;color:#ffd493;border:1px solid #6f4a2c;padding:12px 16px;margin-bottom:16px;border-radius:10px;font-size:14px}
+footer{text-align:center;color:var(--dim);font-size:12px;line-height:1.5;padding:20px 5px 0}
+[hidden]{display:none!important}
+@media(max-width:880px){
+  .grid,.col{display:contents}
+  .layout{display:flex;flex-direction:column;gap:12px}
+  section{padding:18px}
+  #signal{order:-2}
+  #market{order:-1}
+  #contract{order:3}
+  #traders{order:4}
+  #plot{height:250px}
+  #reason{margin-top:7px}
+  header{padding:11px 0}
+  .meta{margin:14px 0}
+  #progress{margin:12px 0 7px}
+}
+@media(max-width:560px){
+  main{padding:0 12px 12px}
+  .brand{font-size:16px;gap:7px}
+  .brand i{margin-left:-4px}
+  .brand svg{width:29px}
+  .label,.tag{font-size:10px;letter-spacing:.65px}
+  section{padding:14px;border-radius:13px}
+  .tag{font-size:9px;letter-spacing:.6px;padding:5px 8px}
+  .meta{display:block;margin:11px 2px}
+  #status{font-size:12px;margin-top:3px}
+  #plot{height:194px}
+  .legend{font-size:10px;gap:11px;margin:4px 0 11px}
+  .tools{gap:6px;flex-wrap:wrap}button{height:42px;min-width:42px}
+  #slider{order:-1;flex-basis:100%;margin:0}
+  #pos{margin-left:auto;font-size:11px}
+  #jump{font-size:12px;max-width:128px}
+  .metric b{font-size:16px}
+  .metric .label{font-size:9px;letter-spacing:.05px}
+  .metrics{gap:9px}
+  #delta{font-size:11px}
+  #priceBox{gap:6px}
+  #reason{font-size:14px}
+  .title .sub,.tiny{font-size:12px}
+  .sep{margin:15px 0}
+  #play{min-width:84px}
+  .sub{font-size:12px}
+}
+@media(max-width:370px){.metrics{grid-template-columns:repeat(2,1fr)}.brand{letter-spacing:.25px}.tag{font-size:8px}.legend{gap:6px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><svg viewBox="0 0 40 34" aria-hidden="true"><path fill="#ff5156" d="M1 30 11 4h13L20 13h-4l-6 17zm13 0L24 4h7c10 0 10 12 2 16l4 10h-9l-5-13h4c4 0 5-6 1-6l-7 19z"/></svg>RED RUM <i>Ω</i></div>
+  <div class="tag" id="mode">Paper only</div>
+</header>
+<div class="flex between meta"><div id="at" class="label">Awaiting a scan</div><p id="status" class="sub"></p></div>
+<div id="warning" role="status" hidden></div>
+<div class="layout">
+<div class="grid">
+<div class="col">
+<section id="market">
+  <div class="title">
+    <h2>SPX <span class="sub">/ 30-second scans</span></h2>
+    <button id="jump" type="button" title="Skip to the next change of signal or retest">Next event →</button>
+  </div>
+  <div class="flex" id="priceBox"><span id="price" class="big">—</span><span id="delta"></span></div>
+  <svg id="plot" role="img" aria-label="SPX price, support and SPY volume through the selected scan"></svg>
+  <div class="legend"><span>SPX</span><span>Support now</span><span>SPY volume</span></div>
+  <div class="tools">
+    <button id="play" type="button" aria-label="Play or pause scan replay">Replay</button>
+    <button id="prev" type="button" aria-label="Previous scan"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zm10 0L5 8l8 6Z"/></svg></button>
+    <button id="next" type="button" aria-label="Next scan"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM3 2l8 6-8 6Z"/></svg></button>
+    <input id="slider" type="range" min="0" max="0" value="0" aria-label="Select scan">
+    <span id="pos">0 / 0</span>
+  </div>
+  <div class="sep"></div>
+  <div class="metrics">
+    <div class="metric"><span class="label">Rel. volume</span><b id="rvol">—</b></div>
+    <div class="metric"><span class="label">Est. sells</span><b id="sell">—</b></div>
+    <div class="metric"><span class="label">Weak sectors</span><b id="weak">—</b></div>
+    <div class="metric"><span class="label">VIX</span><b id="vix">—</b></div>
+  </div>
+</section>
+<section id="contract">
+  <div class="title"><h2>SPXW put · 0DTE</h2><span class="label">Paper only</span></div>
+  <p id="symbol" style="margin:12px 0 16px">No option quote</p>
+  <div class="metrics">
+    <div class="metric"><span class="label">Bid</span><b id="bid">—</b></div>
+    <div class="metric"><span class="label">Ask</span><b id="ask">—</b></div>
+    <div class="metric"><span class="label">Volume</span><b id="volume">—</b></div>
+    <div class="metric"><span class="label">Ask × 100</span><b id="debit">—</b></div>
+  </div>
+  <p class="sub" style="margin-top:13px">One contract at the ask, before fees. The full debit is at risk.</p>
+  <div class="sep"></div>
+  <div class="fact">SPX support <b id="support">—</b></div>
+  <div class="fact">Invalidation <b id="invalidation">—</b></div>
+  <div class="fact">Downside levels <b id="targets">—</b></div>
+</section>
+</div>
+<div class="col">
+<section id="signal">
+  <div class="title"><div><div class="label" style="margin-bottom:5px">Market setup</div><h1 id="state">Waiting</h1></div><div><span id="score">—</span><span class="sub"> / 100</span></div></div>
+  <p id="reason">No market data received.</p>
+  <p class="sub" id="delivery" style="margin-top:7px"></p>
+  <div id="progress"><div></div></div>
+  <div class="flex between sub"><span>All checks + ≥ 90</span><span>Orders disabled</span></div>
+</section>
+<section>
+  <div class="title"><h2>Signal checks</h2><span class="label" id="count"></span></div>
+  <div id="checks"></div>
+  <div class="sep"></div>
+  <div class="fact">Oldest input at scan <b id="age">—</b></div>
+  <div class="fact">SPY volume · 30s <b id="shares">—</b></div>
+  <div class="fact">Sell volume vs. prior <b id="accel">—</b></div>
+  <div class="fact">SPY / QQQ <b id="cross">—</b></div>
+</section>
+<section id="traders">
+  <div class="title"><h2>Trader agreement</h2><span class="label" id="confirm"></span></div>
+  <p class="sub" id="consensus" style="margin-top:11px"></p>
+</section>
+</div>
+</div>
+</div>
+<footer>Paper research only · No orders or brokerage access. A high score does not guarantee a profit.<br>All times Central. Replay advances one scan per second.</footer>
+</main>
+<script type="application/json" id="payload">null</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const put = (id, value) => { $(id).textContent = value };
+const embedded = JSON.parse($('payload').textContent);
+const ct = {timeZone:'America/Chicago', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'};
+const clock = new Intl.DateTimeFormat('en-US',ct);
+const calendar = new Intl.DateTimeFormat('en-US',{...ct,month:'short', day:'numeric', year:'numeric'});
+const dt = s=>Date.parse(s?.at);
+const valid = Number.isFinite;
+const num = (n,d=2,unit='') => valid(n) ? n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})+unit : '—';
+const usd = (n,d=2) => valid(n) ? '$'+num(n,d) : '—';
+const friendly = {STANDBY:'Standby', ARMED:'Armed', PAPER_RED:'Paper red'};
+let mode='', rows=[], selected=-1, timer=null, offline=false, stale=false;
+function warning(){
+  const age=(Date.now()-dt(rows.at(-1)))/1000;
+  stale = offline || (mode==='Paper stream' && (!valid(age)||age>45||age<0));
+  const history=mode==='Paper stream' && selected>=0 && selected!==rows.length-1;
+  $('warning').hidden=!stale&&!history;
+  put('warning',offline?'Scanner unreachable. Any displayed data is historical.':
+    stale?'Waiting for fresh scans. Any displayed data is historical.':
+    history?'Viewing a prior scan. Move the slider to the end for the latest scan.':'');
+}
+function eventAt(r,i){
+  return (r.state==='PAPER_RED'||(i>0&&rows[i-1].state!==r.state)||r.reason?.startsWith('Retest held'));
+}
+function render(){
+  warning();
+  const s=rows[selected]||{}, last=selected===rows.length-1;
+  const blocked=stale && last;
+  const signal=blocked?'':s.state;
+  document.body.dataset.state=signal||'';
+  put('state',blocked?'Waiting':friendly[signal]||'Waiting');
+  put('reason',blocked?'No current signal. The last recorded scan is shown below.':s.reason||'No market data received.');
+  const score=blocked?null:s.score;
+  put('score',num(score,0));
+  $('progress').firstElementChild.style.width=(valid(score)?Math.min(100,Math.max(0,score)):0)+'%';
+  put('at',valid(dt(s))?calendar.format(dt(s))+' CT':'Awaiting a scan');
+  put('price',num(s.spx));
+  const start=rows.find(r=>valid(r.spx))?.spx;
+  const diff=s.spx-start;
+  put('delta',valid(start)&&valid(s.spx)&&selected>0?(diff>0?'+':'')+num(diff)+' pts from start':'');
+  $('delta').style.color=diff<0?'var(--red)':'var(--dim)';
+  put('rvol',num(s.rvol,2,'×'));
+  put('sell',valid(s.sell_volume)&&s.volume>0?num(100*s.sell_volume/s.volume,0,'%'):'—');
+  put('weak',num(s.weak_sectors,0,'/11'));
+  put('vix',num(s.vix));
+  put('age',num(s.max_age,1,' s'));
+  put('shares',num(s.volume,0));
+  put('accel',num(s.acceleration,2,'×'));
+  put('cross',num(s.spy)+' / '+num(s.qqq));
+  const opt=s.option||{};
+  put('symbol',opt.symbol||'No option quote');
+  put('bid',usd(opt.bid));
+  put('ask',usd(opt.ask));
+  put('volume',num(opt.volume,0));
+  put('debit',valid(opt.ask)?usd(opt.ask*100,Number.isInteger(Math.round(opt.ask*10000)/100)?0:2):'—');
+  put('support',num(s.support));
+  put('invalidation',num(s.invalidation));
+  put('targets',Array.isArray(s.targets)&&s.targets.length?s.targets.map(n=>num(n)).join(' / '):'—');
+  const votes=s.consensus||{};
+  const available=votes.independent_groups>0;
+  const delivery={duplicate:'Repeated setup suppressed.',reserved:'Paper push reserved.',sent:'Pushover accepted this paper alert.',unconfirmed:'Delivery unconfirmed.'};
+  put('delivery',signal!=='PAPER_RED'?'':!votes.confirmed?'No push. Trader confirmation is missing.':delivery[s.delivery]||'Paper push off.');
+  put('confirm',!available?'Unavailable':votes.confirmed?'Aligned':'Unconfirmed');
+  put('consensus',available?
+    (mode==='Synthetic replay'?'Simulated groups. ':'')+num(votes.bearish,0)+' of '+num(votes.independent_groups,0)+' groups bearish. '+num(votes.bullish,0)+' bullish.':
+    'No qualifying independent calls for this scan.');
+  const checks=Object.entries(s.checks||{});
+  put('count',checks.length?checks.filter(([,pass])=>pass===true).length+' / '+checks.length:'');
+  put('checks','');
+  for (const [label,pass] of checks){
+    const item=document.createElement('div'), icon=document.createElement('span');
+    item.className='fact';
+    icon.className=pass===true?'pass':'fail';
+    icon.textContent=pass===true?'✓':'–';
+    icon.setAttribute('aria-label',pass===true?'Passed':'Not passed');
+    item.append(icon,document.createTextNode(label));
+    $('checks').append(item);
+  }
+  $('slider').max=Math.max(rows.length-1,0);
+  $('slider').value=Math.max(0,selected);
+  $('slider').setAttribute('aria-valuetext',$('at').textContent);
+  put('pos',(selected+1)+' / '+rows.length);
+  $('prev').disabled=selected<1;
+  $('next').disabled=last;
+  $('play').disabled=$('slider').disabled=rows.length<2;
+  $('jump').disabled=!rows.some((r,i)=>i!==selected&&eventAt(r,i));
+  put('jump',rows.some((r,i)=>i>selected&&eventAt(r,i))?'Next event →':'First event ↗');
+  put('play',timer?'Ⅱ  Pause':last?'↻  Replay':'▶  Play');
+  draw();
+}
+function draw(){
+  const svg=$('plot');
+  const w=svg.clientWidth,h=svg.clientHeight;
+  const right=w-64,bottom=h-25,base=bottom-55;
+  const x=i=>4+(right-9)*i/Math.max(rows.length-1,1);
+  const data=rows.slice(0,selected+1);
+  const vals=[...data.map(r=>r.spx),data.at(-1)?.support].filter(valid);
+  if(!vals.length || right<50){
+    svg.innerHTML='<text x="50%" y="48%" text-anchor="middle" fill="#a0acba">No price data</text>';
+    return;
+  }
+  const low=Math.min(...vals),high=Math.max(...vals),range=Math.max(high-low,2);
+  const y=v=>10+(base-18)*(.1+.8*((high+low)/2+range/2-v)/range);
+  const peak=Math.max(...data.map(r=>valid(r.volume)?r.volume:0),1);
+  const bw=Math.min(14,(right-9)/rows.length*.68);
+  const label=(x,y,t,anchor='start')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-family="var(--mono)" font-size="10.5" fill="#9ca7b8">'+t+'</text>';
+  const paths=['<defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f9585d" stop-opacity=".23"/><stop offset="1" stop-color="#f9585d" stop-opacity=".01"/></linearGradient></defs>'];
+  for(let k=0;k<5;k++){
+    const v=(high+low)/2+range*(.5-k/4),yp=y(v);
+    paths.push('<path d="M0 '+yp+'H'+right+'" stroke="#2c323c" stroke-dasharray="3 4"/>',label(w,yp+3,num(v),'end'));
+  }
+  const n=Math.min(rows.length-1,w<300?1:w<500?2:4);
+  for(let k=0;k<=n;k++){
+    const i=Math.round((rows.length-1)*k/Math.max(1,n));
+    if(valid(dt(rows[i]))) paths.push(label(x(i),h-4,clock.format(dt(rows[i])),k===0?'start':'middle'));
+  }
+  paths.push('<path d="M0 '+bottom+'H'+right+'" stroke="#373e4b"/>',label(w,bottom-31,num(peak/1000,1,'k'),'end'));
+  let segment=[];
+  function finish(){
+    if(!segment.length) return;
+    const d='M'+segment.join('L');
+    paths.push('<path d="'+d+'V'+base+'H'+segment[0].split(' ')[0]+'Z" fill="url(#shade)"/>',
+      '<path d="'+d+'" fill="none" stroke="#ff666c" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.25"/>');
+    segment=[];
+  }
+  data.forEach((r,i)=>{
+    const xp=x(i),yp=y(r.spx),height=valid(r.volume)?r.volume/peak*40:0;
+    if(!valid(r.spx)||dt(r)-dt(data[i-1])>45000)finish();
+    if(valid(r.spx))segment.push(xp+' '+yp);
+    const c=r.rvol>2?'#d9636b':'#546479';
+    if(height>0) paths.push('<rect x="'+(xp-bw/2)+'" y="'+(bottom-height)+'" width="'+bw+'" height="'+height+'" rx="1.4" fill="'+c+'"/>');
+    if(eventAt(r,i)&&valid(r.spx)){
+      const color=r.state==='PAPER_RED'?'#ff595f':r.state==='ARMED'?'#ffca6f':'#c4d3e9';
+      paths.push('<circle cx="'+xp+'" cy="'+yp+'" r="4.3" fill="'+color+'" stroke="#16191d" stroke-width="1.5"/>');
+    }
+  });
+  finish();
+  const s=data.at(-1),xp=x(selected);
+  if(valid(s.support)) paths.push('<path d="M0 '+y(s.support)+'H'+xp+'" stroke="#efbb6b" stroke-dasharray="6 4"/>');
+  if(valid(s.spx)){
+    paths.push('<path d="M'+xp+' 7V'+bottom+'" stroke="#aeb7c4" stroke-dasharray="2 4"/>',
+      '<circle cx="'+xp+'" cy="'+y(s.spx)+'" r="10" fill="#ff626544"/><circle cx="'+xp+'" cy="'+y(s.spx)+'" r="4.5" stroke="white" stroke-width="1.5" fill="#ff535c"/>');
+  }
+  svg.innerHTML=paths.join('');
+}
+function stop(){clearInterval(timer);timer=null}
+function go(i){stop();selected=Math.min(Math.max(i,0),rows.length-1);render()}
+$('play').onclick=()=>{
+  if(timer){stop();render();return}
+  if(selected===rows.length-1)selected=0;
+  timer=setInterval(()=>{
+    selected+=1;
+    if(selected>=rows.length-1)stop();
+    render();
+  },1000);
+  render();
+};
+$('prev').onclick=()=>go(selected-1);
+$('next').onclick=()=>go(selected+1);
+$('slider').oninput=e=>go(+e.target.value);
+$('jump').onclick=()=>{
+  let i=rows.findIndex((r,j)=>j>selected&&eventAt(r,j));
+  go(i>=0?i:rows.findIndex(eventAt));
+};
+$('plot').onclick=e=>{
+  const box=$('plot').getBoundingClientRect();
+  go(Math.round((e.clientX-box.left-4)/(box.width-73)*(rows.length-1)));
+};
+function update(data){
+  if(!Array.isArray(data.scans))throw Error('Missing scans');
+  const prevAt=rows[selected]?.at,follow=!timer&&selected===rows.length-1;
+  rows=data.scans;
+  mode=data.mode;
+  offline=false;
+  selected=follow?rows.length-1:rows.findIndex(r=>r.at===prevAt);
+  if(selected<0){stop();selected=rows.length-1}
+  put('mode',mode||'Paper only');
+  put('status',data.status||'');
+  render();
+}
+async function poll(){
+  try{
+    const res=await fetch('/state.json',{cache:'no-store',signal:AbortSignal.timeout(4500)});
+    if(!res.ok)throw Error();
+    update(await res.json());
+  }catch{offline=true;render()}
+  setTimeout(poll,5000);
+}
+window.addEventListener('resize',draw);
+if(embedded)update(embedded);
+else if(location.protocol==='file:') {put('status','Open a generated replay or run the local scanner.');render()}
+else poll();
+</script>
+</body>
+</html>

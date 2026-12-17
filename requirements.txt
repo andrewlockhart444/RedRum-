@@ -1,0 +1,2 @@
+websockets==16.0
+tzdata==2026.2

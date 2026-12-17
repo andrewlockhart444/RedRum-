@@ -6,3 +6,7 @@
 __pycache__/
 .venv/
 *.log
+data/
+*traders*.json
+*.jsonl
+redrum-replay.html

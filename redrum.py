@@ -1,7 +1,8 @@
-"""Research-only signal evaluator. No order execution or network calls."""
-from dataclasses import dataclass
-from math import isfinite
+"""Paper-only decision gates. No network or order capabilities."""
+from dataclasses import dataclass, fields
 from datetime import datetime, timezone
+from math import isfinite
+
 
 @dataclass(frozen=True)
 class Snapshot:
@@ -18,21 +19,35 @@ class Snapshot:
     risk_defined: bool
     veto: bool
 
-def assess(s: Snapshot, now: datetime | None = None) -> dict:
+
+def assess(s: Snapshot, now: datetime | None = None, *, quality_deduction: int = 0) -> dict:
     now = now or datetime.now(timezone.utc)
-    if s.observed_at.tzinfo is None or now.tzinfo is None:
-        return {"state": "STANDBY", "reason": "missing timezone"}
-    age = (now - s.observed_at).total_seconds()
-    if not 0 <= age <= 30 or not isfinite(s.relative_volume) or s.relative_volume < 0:
-        return {"state": "STANDBY", "reason": "invalid or stale input"}
-    volume = s.relative_volume >= 2 and s.sell_pressure
-    score = sum(weight for flag, weight in [
-        (volume,20),(s.support_break,15),(s.failed_retest,20),
-        (s.breadth_weak,15),(s.volatility_rising,10),
-        (s.cross_market,10),(s.liquid_contract and s.risk_defined,10)
-    ] if flag)
-    eligible = all([volume,s.support_break,s.failed_retest,s.continuation,
-                    s.breadth_weak,s.volatility_rising,s.liquid_contract,
-                    s.risk_defined,not s.veto,score >= 90])
-    return {"state": "PAPER_RED" if eligible else ("ARMED" if volume and not s.veto else "STANDBY"),
-            "score": score, "age_seconds": age, "live_alert": False}
+    invalid = dict(state="STANDBY", reason="Invalid or stale input", live_alert=False)
+    if (type(quality_deduction) is not int or not 0 <= quality_deduction <= 12
+            or not isinstance(s.observed_at, datetime) or s.observed_at.utcoffset() is None
+            or now.utcoffset() is None or type(s.relative_volume) not in (int, float)
+            or not 0 <= s.relative_volume < 1e12 or not isfinite(s.relative_volume)
+            or any(type(getattr(s, f.name)) is not bool for f in fields(s)[2:])):
+        return invalid
+    age = now.timestamp() - s.observed_at.timestamp()
+    if not 0 <= age <= 30:
+        return invalid
+    pressure = s.relative_volume > 2 and s.sell_pressure
+    checks = {
+        "Selling above 2× volume": pressure,
+        "Support broken": s.support_break,
+        "Failed retest": s.failed_retest,
+        "Renewed selling": s.continuation,
+        "Weak sectors": s.breadth_weak,
+        "VIX rising": s.volatility_rising,
+        "SPY and QQQ falling": s.cross_market,
+        "Liquid SPXW put": s.liquid_contract,
+        "Defined risk": s.risk_defined and not s.veto,
+    }
+    weights = (20, 15, 15, 10, 10, 10, 10, 5, 5)
+    score = sum(w for ok, w in zip(checks.values(), weights, strict=True) if ok)
+    score = max(0, score - quality_deduction)
+    checks["Score at least 90"] = score >= 90
+    ready = all(checks.values())
+    state = "PAPER_RED" if ready else "ARMED" if (pressure or s.support_break) and not s.veto else "STANDBY"
+    return dict(state=state, score=score, checks=checks, age_seconds=age, live_alert=False)

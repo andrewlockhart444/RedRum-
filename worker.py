@@ -2,7 +2,7 @@
 import argparse
 import asyncio
 from contextlib import closing, suppress
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 import json
 import os
 from pathlib import Path
@@ -13,7 +13,9 @@ from demo import synthetic
 from engine import Detector, parse_at, slot_end, validate
 from journal import Journal
 from notify import push
-from panel import export, serve
+from panel import CLOSING, TEMPLATE, export, serve
+from closing import ClosingStudy, idle, simulated
+from closing_log import Ticker
 from sessions import CT, bounds, is_open
 from trader_consensus import load_consensus
 
@@ -132,28 +134,50 @@ async def probe(key, *, timeout=90):
             await task
 
 
-async def run(observer, key):
-    """Run one feed task per session. Align to the wall clock without catch-up scans."""
+async def run(observer, key, ticker, *, ticker_only=False, index_only=False,
+              level_day=None, levels=()):
+    """Share one stream per asset class. Use tick time for the new study."""
     from massive_feed import MassiveFeed
 
     while True:
         now = datetime.now(CT)
         if now.year > 2027:
             raise ValueError("Calendar expired. Monitoring stopped.")
-        if now.year != 2027 or not is_open(now):
+        if not is_open(now) or (not ticker_only and now.year != 2027):
+            view = idle(now)
+            if not ticker_only and now.year < 2027:
+                view.update(phase="WAITING", reason="2027 scanner idle · use ticker for 2026")
+            ticker.update(view)
             await asyncio.sleep(30 - time.time() % 30)
             continue
-        feed = MassiveFeed(key)
+        study = ClosingStudy(now.date(), levels=levels if level_day == now.date() else ())
+        feed = MassiveFeed(key, study=study, ticker_only=ticker_only,
+                           index_only=index_only, on_frame=ticker.record)
         task = asyncio.create_task(feed.run())
+        last_slot = None
         try:
-            while is_open(now):
+            while True:
+                now = datetime.now(CT)
+                if now.timestamp() >= study.close or not is_open(now):
+                    break
                 if task.done():
                     await task
                     raise RuntimeError("Stream exited")
-                await observer.scan(feed, datetime.now(CT))
-                await asyncio.sleep(30 - time.time() % 30)
-                now = datetime.now(CT)
+                ticker.update(feed.ticker(now))
+                current = slot_end(now)
+                if not ticker_only and current != last_slot:
+                    await observer.scan(feed, now)
+                    last_slot = current
+                # Only the display uses this clock. SPX crossings are handled on arrival.
+                await asyncio.sleep(.5 - time.time() % .5)
         finally:
+            stopped = datetime.now(CT)
+            if stopped.timestamp() >= study.close:
+                frame = study.frame(study.close, {}, history=False)
+                ticker.record(frame)
+            else:
+                frame = idle(stopped)
+            ticker.update(frame)
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
@@ -161,33 +185,62 @@ async def run(observer, key):
             observer.display("Session closed")
 
 
+def save_closing(payload, target):
+    target = target or Path("closing-replay.html")
+    if target.suffix.lower() != ".html" or target.resolve() in {CLOSING.resolve(), TEMPLATE.resolve()}:
+        raise ValueError("Choose a separate .html export path")
+    export(target, payload, template=CLOSING)
+    print(target, payload["mode"])
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("command", choices=["demo", "replay", "paper", "seed", "probe", "report", "archive"])
+    cli.add_argument("command", choices=["demo", "replay", "paper", "seed", "probe", "report", "archive",
+                                                  "ticker", "closing-demo", "closing-review", "closing-report"])
     cli.add_argument("--db", type=Path, default=Path(os.getenv("REDRUM_DB", "data/paper.sqlite")))
     cli.add_argument("--traders", type=Path, default=os.getenv("TRADER_FILE"))
     cli.add_argument("--input", type=Path)
     cli.add_argument("--out", type=Path)
     cli.add_argument("--days", type=int, default=20)
     cli.add_argument("--port", type=int, default=8765, help="local dashboard, 0 for headless")
+    cli.add_argument("--index-only", action="store_true", help="ticker without listings or options")
+    cli.add_argument("--date", type=date.fromisoformat, help="review or level date in CT, YYYY-MM-DD")
+    cli.add_argument("--levels", type=float, nargs="+", help="pre-marked SPX levels for --date")
     args = cli.parse_args()
+    if args.index_only and args.command != "ticker":
+        cli.error("--index-only is for ticker mode")
+    if args.levels:
+        if args.command not in ("ticker", "paper") or not args.date:
+            cli.error("--levels requires ticker or paper and an explicit --date")
+        ClosingStudy(args.date, levels=args.levels)
+    if args.command == 'closing-demo':
+        save_closing(simulated(), args.out)
+        return
     if args.command in {"demo", "replay"}:
         if args.command == "replay" and not args.input:
             cli.error("replay requires --input")
         payload = replay(args.input if args.command == "replay" else None, args.traders)
         target = args.out or Path("redrum-replay.html")
-        if target.suffix.lower() != ".html" or target.resolve() == Path(__file__).with_name("dashboard.html").resolve():
+        if target.suffix.lower() != ".html" or target.resolve() in {CLOSING.resolve(), TEMPLATE.resolve()}:
             cli.error("Choose a separate .html export path")
         export(target, payload)
         print(target, json.dumps(payload['report']))
         return
     key = os.getenv("MASSIVE_API_KEY", "").strip()
-    if args.command in ("seed", "probe", "paper") and not key:
+    if args.command in ("seed", "probe", "paper", "ticker") and not key:
         cli.error("Set MASSIVE_API_KEY in your private environment")
     if args.command == "probe":
         asyncio.run(probe(key))
         return
     with closing(Journal(args.db)) as db:
+        if args.command == "closing-report":
+            print(json.dumps(Ticker(db).summary(), indent=2))
+            return
+        if args.command == "closing-review":
+            if not args.date:
+                cli.error("closing-review requires --date")
+            save_closing(Ticker(db).archive(args.date), args.out)
+            return
         if args.command == "report":
             print(json.dumps(db.report(), indent=2))
             return
@@ -204,17 +257,23 @@ def main():
             seed(db, key, datetime.now(CT), args.days)
             return
         credentials = None
-        if os.getenv('PAPER_PUSH') == '1':
+        if args.command == 'paper' and os.getenv('PAPER_PUSH') == '1':
             credentials = (os.getenv("PUSHOVER_TOKEN"), os.getenv("PUSHOVER_USER"))
             if not all(credentials) or not args.traders or not args.traders.is_file():
                 cli.error("Paper pushes require Pushover keys and a local trader file")
         observer = Observer(db, args.traders, credentials)
-        server = serve(lambda: observer.view, args.port) if args.port else None
+        ticker = Ticker(db)
+        standalone = args.command == "ticker"
+        server = serve(lambda: observer.view, args.port, ticker=lambda: ticker.view,
+                       ticker_home=standalone) if args.port else None
         if server:
             print(f"Local paper dashboard http://127.0.0.1:{server.server_port}/")
-        print("Paper mode · 2027 Central trading sessions only · No order access", flush=True)
+            print(f"Final minute http://127.0.0.1:{server.server_port}/closing")
+        print(("Ticker · 2026–27 · No notifications" if standalone else "Paper scanner · 2027")
+              + " · Central sessions only · No order access", flush=True)
         try:
-            asyncio.run(run(observer, key))
+            asyncio.run(run(observer, key, ticker, ticker_only=standalone,
+                            index_only=args.index_only, level_day=args.date, levels=args.levels or ()))
         finally:
             if server:
                 server.shutdown()

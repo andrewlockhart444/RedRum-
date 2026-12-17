@@ -2,6 +2,10 @@
 
 A read-only Python worker for studying whether a support break, failed retest and renewed selling coincide with a usable same-day put quote. No brokerage login, order API, X feed, AI vote or automatic execution. The demo uses invented prices. Neither the thresholds nor the strategy have been validated with historical market data.
 
+## Final-minute ticker
+
+Use the separate [SPXW closing range study](CLOSING.md) for the 2:58–2:59 p.m. Central setup. It observes both directions on incoming index updates, records reversals and adds an optional chain lookup. Open [the TradingView guide](TRADINGVIEW.md) for the chart-based version. For four offline examples run `python worker.py closing-demo` and open `closing-replay.html`. The study does not modify the regular scanner’s five-minute cutoff or push rules.
+
 ## Try it in one minute
 
 Use Python 3.11+ with the IANA time zone database. On systems without zone data, install the requirements first.
@@ -25,7 +29,7 @@ python -m unittest discover -s tests -v
 4. To load a starting volume baseline, run `python worker.py seed --days 20`. It requests one completed SPY session at a time using [30-second bars](https://massive.com/docs/rest/stocks/aggregates/custom-bars). An incomplete day stops the import. Without a seed the scanner waits for at least five previously observed sessions per time slot.
 5. Run `python worker.py paper`. Visit [the local dashboard](http://127.0.0.1:8765/) on the machine running the worker. Press Ctrl+C to stop. The dashboard shows the last 120 scans and refreshes every five seconds. It suppresses the latest signal if disconnected or more than 45 seconds old.
 
-The worker only connects during **2027** core trading sessions, every 30 seconds from 08:30 through 14:59:30 Central, or through 11:59:30 on November 26. It stays idle before 2027, observes scheduled holidays and stops after 2027. The first slot is warm-up. Reconnects clear affected data, then require 30 seconds of observation. Late, missing or unusable scans reset the price pattern. Static hours cannot anticipate unscheduled closures or halts. See [NYSE hours](https://www.nyse.com/trade/hours-calendars) and [Cboe expiration hours](https://www.cboe.com/tradable-products/sp-500/spx-options/spx-specifications/).
+The main `paper` command only connects during **2027** core trading sessions, every 30 seconds from 08:30 through 14:59:30 Central, or through 11:59:30 on November 26. It stays idle before 2027, observes scheduled holidays and stops after 2027. The first slot is warm-up. Reconnects clear affected data, then require 30 seconds of observation. Late, missing or unusable scans reset the price pattern. Static hours cannot anticipate unscheduled closures or halts. See [NYSE hours](https://www.nyse.com/trade/hours-calendars) and [Cboe expiration hours](https://www.cboe.com/tradable-products/sp-500/spx-options/spx-specifications/).
 
 ## Read the signal
 

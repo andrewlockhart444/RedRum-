@@ -16,6 +16,8 @@ from zoneinfo import ZoneInfo
 
 from websockets.asyncio.client import connect
 
+from chain import fetch_chain, nearby
+
 ET = ZoneInfo("America/New_York")
 SECTORS = "XLB XLC XLE XLF XLI XLK XLP XLRE XLU XLV XLY".split()
 EQUITIES = ["SPY", "QQQ", *SECTORS]
@@ -46,10 +48,13 @@ def _batch(raw):
 
 
 class MassiveFeed:
-    def __init__(self, api_key: str):
+    def __init__(self, api_key: str, *, study=None, ticker_only=False, index_only=False, on_frame=None):
         if not api_key or not api_key.strip():
             raise ValueError("set MASSIVE_API_KEY")
         self._key = api_key.strip()
+        self.study, self.ticker_only, self.index_only = study, ticker_only, index_only
+        self.on_frame = on_frame
+        self.markets = ("indices",) if index_only else ("indices", "options") if ticker_only else (*STATIC, "options")
         self._ready = {}
         self._indices = {}
         self._quotes = {}
@@ -72,6 +77,8 @@ class MassiveFeed:
         self._ready.pop(market, None)
         if market == "indices":
             self._indices.clear()
+            if self.study:
+                self.study.interrupt(time.time())
         elif market == "stocks":
             for s in EQUITIES:
                 self._forget(s)
@@ -84,7 +91,11 @@ class MassiveFeed:
         timestamp, value = self._indices.get("I:SPX", (0, None))
         if value is None or not 0 <= now.timestamp() - timestamp <= 20:
             return
-        desired = _puts(value, now)
+        desired = set() if self.ticker_only else _puts(value, now)
+        if self.study and self.study.chain and now.timestamp() >= self.study.close - 600:
+            desired |= nearby(self.study.chain, self.study.day, value)
+            if self.study.contract:
+                desired.add(self.study.contract)
         for action, symbols in (("unsubscribe", self._contracts - desired),
                                 ("subscribe", desired - self._contracts)):
             if not symbols:
@@ -109,6 +120,10 @@ class MassiveFeed:
             s, value = event.get("T"), event.get("val")
             if kind != "V" or s not in ("I:SPX", "I:VIX") or not _positive(value):
                 raise ValueError("invalid index")
+            if self.study and s == "I:SPX":
+                self.study.on_tick(t, value, received, self._quotes)
+                if self.on_frame and self.study.close - 600 <= t < self.study.close:
+                    self.on_frame(self.study.frame(received, self._quotes, history=False))
             if t >= self._indices.get(s, (0,))[0]:
                 self._indices[s] = (t, value)
             return
@@ -126,6 +141,9 @@ class MassiveFeed:
             bid, ask = event.get("bp"), event.get("ap")
             valid = all(_positive(v) for v in (bid, ask, event.get("bs"), event.get("as")))
             if not valid or bid >= ask:
+                self._quotes.pop(s, None)
+                return
+            if t < self._quotes.get(s, (0,))[0]:
                 self._quotes.pop(s, None)
                 return
             self._quotes[s] = (t, bid, ask)
@@ -230,7 +248,8 @@ class MassiveFeed:
             if expected == "connected":
                 await ws.send(json.dumps({"action": "auth", "params": self._key}))
         if market in STATIC:
-            await ws.send(json.dumps({"action": "subscribe", "params": ",".join(STATIC[market])}))
+            topics = "V.I:SPX" if self.ticker_only and market == "indices" else ",".join(STATIC[market])
+            await ws.send(json.dumps({"action": "subscribe", "params": topics}))
         self._ready[market] = time.time()
         last_roll, last_data = 0, time.monotonic()
         while True:
@@ -251,6 +270,13 @@ class MassiveFeed:
                     last_data = time.monotonic()
 
     async def _maintain(self, market):
+        if self.ticker_only and market == "options" and self.study:
+            # The standalone ticker only needs option quotes during the watch window.
+            await asyncio.sleep(max(0, self.study.close - 600 - time.time()))
+            while not self.study.chain:
+                if time.time() >= self.study.trigger:
+                    return
+                await asyncio.sleep(.5)
         delay = 1
         while True:
             start = time.monotonic()
@@ -270,7 +296,25 @@ class MassiveFeed:
             await asyncio.sleep(delay)
             delay = min(delay * 2, 30)
 
+    async def _listings(self):
+        # Load definitions near the close. Never backfill a quote after a break.
+        await asyncio.sleep(max(0, self.study.close - 660 - time.time()))
+        while time.time() < self.study.trigger:
+            try:
+                chain = await asyncio.to_thread(fetch_chain, self.study.day, self._key)
+            except ValueError:
+                await asyncio.sleep(30)
+            else:
+                if time.time() < self.study.trigger:
+                    self.study.chain = chain
+                return
+
+    def ticker(self, now):
+        return self.study.frame(now.timestamp(), self._quotes)
+
     async def run(self):
         async with asyncio.TaskGroup() as group:
-            for market in (*STATIC, "options"):
+            if self.study and not self.index_only:
+                group.create_task(self._listings())
+            for market in self.markets:
                 group.create_task(self._maintain(market))

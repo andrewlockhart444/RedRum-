@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>RED RUM Ω · SPX final minute</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#f5f7fc;--muted:#a4b1bf;--line:#2b3440;--glass:#131920;--put:#ff737b;--call:#65e0c0;--gold:#f8c976;--accent:#adc4e3;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+html{background:#0a0e13;color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% -20%,#32233688,transparent 54%)}
+body[data-tone=put]{--accent:var(--put)}
+body[data-tone=call]{--accent:var(--call)}
+body[data-tone=caution]{--accent:var(--gold)}
+body[data-tone=quiet]{--accent:var(--muted)}
+[hidden]{display:none!important}
+h1,h2,p{margin:0}
+h1{font-size:clamp(22px,2.5vw,30px);line-height:1.15;letter-spacing:-.8px;font-weight:660}
+h2{font-size:17px;letter-spacing:-.3px;font-weight:600}
+main{max-width:1220px;padding:0 3vw 30px;margin:0 auto}
+header,.row,.brand,.pill,.buttons,.tabs,.fact,.source,.legend,.clock,.caps,.times{display:flex;align-items:center;gap:9px}
+header,.spread,.fact,.times{justify-content:space-between}
+header{border-bottom:1px solid var(--line);height:68px}
+.brand{white-space:nowrap;font-weight:850;font-size:19px;letter-spacing:1px}
+.brand svg{width:34px;fill:#ff505c}
+.brand span{color:#ff6269;margin-left:-5px}
+.caps,.pill,.label,.source,.times,.legend{font:600 11px/1.35 var(--mono);letter-spacing:.7px;text-transform:uppercase;color:var(--muted)}
+.pill{border-radius:30px;padding:6px 11px;background:#243043;color:#b8d6ff;white-space:nowrap;font-size:10px}
+.pill[data-state=stream]{background:#19382f;color:var(--call)}
+.pill[data-state=paused]{background:#372c1b;color:var(--gold)}
+.pill:before{content:"";display:block;width:6px;height:6px;border-radius:50%;background:currentColor}
+.heading{margin:22px 0 17px;flex-wrap:wrap}
+button,input{font:inherit;touch-action:manipulation}
+button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:39px;min-width:39px;border-radius:8px;border:1px solid #36404c;background:#222b36;padding:0 12px;font-size:13px;font-weight:560;color:#f6f8fb;cursor:pointer}
+button svg{width:16px;height:16px;fill:currentColor}
+button:disabled{opacity:.38;cursor:default}
+button:enabled:hover{filter:brightness(1.18)}
+:focus-visible{outline:2px solid #b5d8ff;outline-offset:3px}
+.tabs{background:#141a22;padding:4px;gap:2px;border-radius:10px;border:1px solid var(--line);flex-wrap:wrap}
+.tabs button{min-height:32px;background:transparent;color:#adb9cb;border:1px solid transparent;line-height:1.2}
+.tabs button[aria-pressed=true]{background:#313c4c;color:white;box-shadow:0 2px 4px #0004;border-color:#465163}
+.grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(300px,1fr);gap:16px;align-items:start}
+.stack{display:grid;gap:16px;min-width:0}
+.card{background:var(--glass);border-radius:17px;border:1px solid var(--line);padding:21px;min-width:0}
+.signal{background:linear-gradient(112deg,color-mix(in srgb,var(--accent) 9%,var(--glass)),var(--glass) 80%);border-color:color-mix(in srgb,var(--accent) 19%,var(--line))}
+.signal h2{font-size:25px;line-height:1.18;font-weight:650;color:var(--accent);letter-spacing:-.8px}
+#reason{font-size:14px;color:#d6dfe8;margin-top:9px}
+#eventTime{font:12px var(--mono);white-space:nowrap;color:var(--accent)}
+.eyebrow{margin-bottom:9px}
+#price{font-size:clamp(35px,4.5vw,52px);line-height:1.1;letter-spacing:-1.8px;font-weight:620}
+#move{font:500 13px var(--mono);letter-spacing:-.35px;line-height:1.4}
+.priceBox{flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.primary{align-items:flex-start}
+.clock{align-items:center;gap:12px;flex-direction:row-reverse;text-align:right;flex-shrink:0}
+.clock svg{width:49px;height:49px;transform:rotate(-90deg)}
+#ring{stroke:var(--accent)}
+#remain{display:block;color:var(--accent);font:600 27px/1.2 var(--mono);letter-spacing:-.9px}
+.chart{margin-top:19px}
+.chart .tabs{padding:2px;background:#10151c}
+.chart button{font-size:12px;padding:0 10px;min-height:29px}
+.times{justify-content:flex-start;text-transform:none;letter-spacing:.1px;font-size:12px}
+#plot{width:100%;height:295px;display:block;overflow:visible;margin:9px 0 2px;touch-action:pan-y}
+body[data-replay=true] #plot{cursor:crosshair}
+.legend{gap:17px;text-transform:none;font-weight:400;font-size:12px;letter-spacing:0}
+.legend span:before{display:inline-block;content:"";width:14px;border-top:2px solid var(--accent);margin-right:6px;vertical-align:middle}
+.legend span:nth-child(2):before{border-top:2px dashed var(--call)}
+.legend span:last-child:before{border-top:2px dashed var(--put)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stats b{display:block;font-size:21px;font-weight:590;letter-spacing:-.55px;margin-top:5px;white-space:nowrap}
+.stats .label{font-size:10px}
+.stats>div+div{border-left:1px solid var(--line);padding-left:15px}
+.teal{color:var(--call)}
+.red{color:var(--put)}
+.rule{background:var(--line);height:1px;margin:17px 0}
+.fact{font-size:14px;color:#c8d3df;line-height:1.38;margin-top:12px}
+.fact b{font:500 14px var(--mono);color:var(--ink);text-align:right;white-space:nowrap}
+.sub{font-size:13px;color:var(--muted);line-height:1.5}
+.symbol{display:block;color:#c3d1e0;font:12.5px/1.45 var(--mono);margin:14px 0;overflow-wrap:anywhere}
+.quote{margin-top:13px}
+#quoteState{font:11px var(--mono);color:var(--muted)}
+#chartHint{font-size:12px;color:#a1aec0}
+#scrub{width:100%;margin:0;height:35px;cursor:pointer;accent-color:#e6ecf3;display:block}
+.controls{margin-top:10px}
+.buttons{gap:6px}
+#play{background:#f0f3f8;color:#151b22;min-width:89px;font-weight:650}
+#speed{font-family:var(--mono);color:#cee0f3}
+#jump{margin-left:auto}
+#pos{font-family:var(--mono);font-size:12px}
+.source{justify-content:space-between;flex-wrap:wrap;text-transform:none;letter-spacing:0;font-weight:500;gap:6px;margin-top:16px}
+#notice{margin-bottom:15px;background:#342a1d;border:1px solid #665239;border-radius:10px;color:#ffda9c;font-size:14px;padding:11px 15px}
+section.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:18px 20px;border-top:1px solid var(--line);margin-top:19px}
+.stepHead{font-size:14px;margin-bottom:6px;font-weight:600;display:flex;gap:10px;align-items:center}
+.stepHead span{color:#aabace;font:12px var(--mono)}
+.steps [data-current=true] .stepHead,.steps [data-current=true] .stepHead span{color:var(--accent)}
+footer{color:#8c9cb0;font-size:12px;text-align:center;margin-top:6px;padding:0 8px;line-height:1.55}
+@media(max-width:900px){
+  .layout{display:flex;flex-direction:column;gap:12px}
+  .grid,.stack{display:contents}
+  .signal{order:-2}
+  .market{order:-1}
+  .card{padding:17px}
+  .heading{margin:15px 0 12px}
+  .signal h2{font-size:22px}
+  #reason{margin-top:5px}
+  .eyebrow{margin-bottom:6px}
+  #plot{height:254px}
+  header{height:55px}
+  .fact{margin-top:10px}
+  section.steps{padding:15px 5px}
+}
+@media(max-width:610px){
+  main{padding:0 12px max(20px,env(safe-area-inset-bottom))}
+  header{height:51px}
+  .brand{font-size:16px;gap:7px}
+  .brand svg{width:28px}
+  .pill{font-size:9px;letter-spacing:.5px;gap:6px;padding:5px 8px}
+  .card{border-radius:14px;padding:14px}
+  .heading{gap:11px}
+  #scenarios{width:100%}
+  #scenarios button{flex:auto;padding:4px 6px;font-size:12px}
+  .signal{padding:13px 15px}
+  #reason{font-size:13px;line-height:1.42}
+  .caps,.label{font-size:10px;letter-spacing:.55px}
+  .eyebrow{margin-bottom:5px}
+  .clock svg{width:35px;height:35px}
+  .clock{gap:7px}
+  #remain{font-size:23px}
+  .priceBox{gap:5px}
+  #move{display:block;width:100%;font-size:11px}
+  .chart{margin-top:11px}
+  #plot{height:198px;margin-top:4px}
+  .chart button{padding:0 6px;font-size:11px;min-width:34px;min-height:26px}
+  .legend{font-size:11px;gap:13px}
+  .times{font-size:11px}
+  .rule{margin:13px 0}
+  .stats{gap:7px}
+  .stats>div+div{padding-left:10px}
+  .stats b{font-size:17px}
+  .stats .label{font-size:9px;letter-spacing:.3px}
+  .controls{margin-top:8px}
+  #scrub{height:30px}
+  .buttons{flex-wrap:wrap}
+  .buttons button{padding:0 8px;min-height:40px}
+  #play{min-width:77px}
+  #jump{font-size:12px}
+  #pos{font-size:11px}
+  #chartHint{font-size:11px}
+  .sub{font-size:12.5px}
+  section.steps{grid-template-columns:1fr;gap:13px;padding:15px 3px}
+  .stepHead{margin-bottom:3px}
+  .source{font-size:10px}
+}
+@media(max-width:369px){
+  #price{font-size:30px}
+  .clock svg{display:none}
+  .buttons{gap:4px}
+  .buttons button{padding:0 6px;min-width:34px}
+  #play{min-width:68px}
+  #jump{font-size:11px}
+  .stats b{font-size:15px}
+  .stats>div+div{padding-left:7px}
+  .legend{gap:8px}
+  #at{max-width:142px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand"><svg viewBox="0 0 40 34" aria-hidden="true"><path d="M1 30 11 4h13L20 13h-4l-6 17zm13 0L24 4h7c10 0 10 12 2 16l4 10h-9l-5-13h4c4 0 5-6 1-6l-7 19z"/></svg>RED RUM <span>Ω</span></div>
+  <span id="mode" class="pill" data-state="paused">Waiting for feed</span>
+</header>
+<div class="row spread heading">
+  <h1>SPX final minute</h1>
+  <div class="tabs" id="scenarios" role="group" aria-label="Replay scenarios" hidden></div>
+</div>
+<div id="notice" role="status" hidden></div>
+<div class="layout">
+<div class="grid">
+<div class="stack">
+  <section class="card market">
+    <div class="row spread primary">
+      <div>
+        <div class="caps eyebrow">SPX <span>•</span> Index</div>
+        <div class="row priceBox"><strong id="price">—</strong><span id="move"></span></div>
+      </div>
+      <div class="clock">
+        <svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="20" fill="none" stroke="#303743" stroke-width="4"/><circle id="ring" cx="23" cy="23" r="20" fill="none" stroke-width="4" stroke-linecap="round" pathLength="100"/></svg>
+        <div><div class="label eyebrow">To close</div><b id="remain">—</b></div>
+      </div>
+    </div>
+    <div class="chart">
+      <div class="row spread">
+        <span id="at" class="times">Central time</span>
+        <div class="tabs" role="group" aria-label="Chart window">
+          <button id="wide" aria-pressed="false">10m</button>
+          <button id="pair" aria-pressed="true">2m</button>
+          <button id="final" aria-pressed="false">1m</button>
+        </div>
+      </div>
+      <svg id="plot" role="img" aria-label="SPX price path with reference range and first breakout"></svg>
+      <div class="legend"><span>SPX</span><span>Range high</span><span>Range low</span></div>
+    </div>
+    <div class="rule"></div>
+    <div class="stats">
+      <div><span class="label" id="highLabel">High</span><b class="teal" id="high">—</b></div>
+      <div><span class="label" id="lowLabel">Low</span><b class="red" id="low">—</b></div>
+      <div><span class="label">Range width</span><b id="width">—</b></div>
+    </div>
+    <div class="controls" id="controls" hidden>
+      <div class="rule"></div>
+      <div class="row spread"><span id="chartHint">Scrub the final two minutes</span><span id="pos">—</span></div>
+      <input type="range" id="scrub" min="0" max="0" step="1" aria-label="Replay second">
+      <div class="buttons">
+        <button id="play">Play</button>
+        <button id="back" aria-label="Previous observation"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h2v12H2zm12 0L5 8l9 6Z"/></svg></button>
+        <button id="next" aria-label="Next observation"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 2h2v12h-2zM2 2l9 6-9 6Z"/></svg></button>
+        <button id="speed" aria-label="Change replay speed">4×</button>
+        <button id="jump">First break</button>
+      </div>
+    </div>
+    <div class="source"><span id="source">SPX feed unavailable</span><span id="age">—</span></div>
+  </section>
+</div>
+<div class="stack">
+  <section class="card signal">
+    <div class="caps eyebrow">Paper observation</div>
+    <div class="row spread"><h2 id="phase" aria-live="polite">Waiting</h2><span id="eventTime"></span></div>
+    <p id="reason">Waiting for the first index update.</p>
+  </section>
+  <section class="card">
+    <div class="row spread"><h2>First break</h2><span class="caps" id="side">—</span></div>
+    <div class="fact">Time · CT <b id="breakAt">—</b></div>
+    <div class="fact">SPX at break <b id="breakPrice">—</b></div>
+    <div class="fact">Change since break <b id="points">—</b></div>
+    <div class="fact">Next level <b id="target">—</b></div>
+    <div class="rule"></div>
+    <div class="fact">Next strike in direction <b id="strike">—</b></div>
+    <div class="fact">Nearest ITM at break <b id="itm">—</b></div>
+    <p class="sub quote">The next strike in the move’s direction can start out of the money.</p>
+  </section>
+  <section class="card">
+    <div class="row spread"><h2>SPXW · 0DTE</h2><span id="quoteState">No quote</span></div>
+    <span id="symbol" class="symbol">Waiting for a listed contract</span>
+    <div class="stats">
+      <div><span class="label">Bid</span><b id="bid">—</b></div>
+      <div><span class="label">Ask</span><b id="ask">—</b></div>
+      <div><span class="label">Spread</span><b id="spread">—</b></div>
+    </div>
+    <div class="fact">Ask at break <b id="entryAsk">—</b></div>
+    <div class="fact">One contract at current ask <b id="risk">—</b></div>
+    <p class="sub quote">The entire premium can be lost. Quotes exclude fees and cannot guarantee a fill.</p>
+  </section>
+</div>
+</div>
+</div>
+<section class="steps">
+  <div id="step1"><div class="stepHead"><span id="s1">−2 min</span> Mark the range</div><p class="sub">Track the high and low of the full minute before the final minute.</p></div>
+  <div id="step2"><div class="stepHead"><span id="s2">−1 min</span> Watch the first break</div><p class="sub">Above the high marks a call. Below the low marks a put. Touches do not count.</p></div>
+  <div id="step3"><div class="stepHead"><span id="s3">Close</span> Check the reversal</div><p class="sub">A return inside the range is flagged. Crossing the opposite side flags a whipsaw.</p></div>
+</section>
+<footer>Paper research only · No orders or notifications · All times Central</footer>
+</main>
+<script type="application/json" id="payload">null</script>
+<script>
+'use strict';
+const $ = id=>document.getElementById(id);
+const put = (id,text)=>{$(id).textContent=text};
+const yes = Number.isFinite;
+const num = (v,n=2)=>yes(v)? v.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n}):'—';
+const usd = v=>yes(v)?'$'+num(v):'—';
+const sign = v=>yes(v)?(v>0?'+':'')+num(v):'—';
+const ms = v=>typeof v==='string'?Date.parse(v):NaN;
+const zone={timeZone:'America/Chicago',hour:'2-digit',minute:'2-digit',hourCycle:'h23'};
+const time=new Intl.DateTimeFormat('en-US',{...zone,second:'2-digit'});
+const hm=new Intl.DateTimeFormat('en-US',zone);
+const date=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:zone.timeZone});
+const clock = t =>yes(t)?time.format(t):'—';
+const interval = n=>!yes(n)?'—':[Math.floor(n/3600),Math.floor(n/60)%60,n%60].slice(n>=3600?0:1).map(i=>String(i).padStart(2,'0')).join(':');
+const embedded=JSON.parse($('payload').textContent);
+const demo=Array.isArray(embedded?.scenarios)&&embedded.scenarios.length>0;
+const replayLabel=embedded?.mode==='Recorded replay'?'Recorded replay':'Synthetic replay';
+document.body.dataset.replay=String(demo);
+const labels={CLOSED:'Market closed',WAITING:'Waiting',WATCH:'Watching',BUILDING:'Building range',
+  ARMED:'Range locked',CALL:'Upside break',PUT:'Downside break',REENTRY:'Back inside',WHIPSAW:'Both sides broken',
+  BLOCKED:'Scan blocked',ENDED:'Session ended',STALE:'Feed stale',OFFLINE:'Disconnected'};
+const tones={CALL:'call',PUT:'put',REENTRY:'caution',WHIPSAW:'caution',BLOCKED:'caution',CLOSED:'quiet',ENDED:'quiet',OFFLINE:'caution',STALE:'caution'};
+let manualZoom=false, frame={},error='',windowSize=120,view={},frames=[],idx=0,playing=null,speed=4,scenarios=[];
+function render(){
+  const f=frame, at=ms(f.at), close=ms(f.close);
+  const lag=demo?0:(Date.now()-at)/1000;
+  const age=yes(f.age)?f.age+Math.max(0,lag):NaN;
+  const closed=['ENDED','CLOSED'].includes(f.phase);
+  const expired=!demo&&yes(close)&&Date.now()>=close&&at<close;
+  const idle=f.phase==='WAITING'&&!yes(f.price);
+  const stale=!demo&&!closed&&!idle&&(!yes(lag)||lag>5||lag< -1||
+          (yes(f.price)&&(!yes(age)||age>5||f.age<0)));
+  const phase=error?'OFFLINE':expired?'ENDED':stale?'STALE':(f.phase||'WAITING');
+  const historical=demo&&phase==='ENDED';
+  const blocked=!!error||stale||expired||(closed&&!historical)||phase==='BLOCKED';
+  const current=blocked?{}:f;
+  const price=current.price;
+  const pause=blocked||!yes(price);
+  const reason=error||(expired?'The closing window has ended.':stale?'Waiting for fresh index data.':f.reason);
+  const toEnd=yes(close)&&yes(at)&&!error&&!stale?Math.max(0,Math.ceil((close-(demo?at:Date.now()))/1000)):NaN;
+  const left=closed||expired?0:idle?NaN:toEnd;
+  const tone=tones[phase]||'watch';
+  document.body.dataset.tone=tone;
+  put('mode',demo?replayLabel:error?'Offline':closed||expired?'Closed':pause?'Waiting for feed':'Paper stream');
+  $('mode').dataset.state=demo?'demo':pause?'paused':'stream';
+  $('notice').hidden=!(error||stale);
+  put('notice',error?'No connection. No current quote or signal.':'The ticker stopped updating. Quotes and setup are hidden.');
+  put('phase',labels[phase]||'Waiting');
+  put('reason',historical&&replayLabel==='Synthetic replay'?(f.side?(f.target_hit?'Marked level reached before close.':'First break recorded. No level hit before close.'):'No break before close.')+' No settlement assumed.':reason||'Waiting for market data.');
+  put('eventTime',phase==='BUILDING'?'Forming':historical?'Replay ended':!blocked&&yes(f.high)&&yes(f.low)?'Locked':'');
+  put('price',num(price));
+  const distance=yes(price)&&yes(f.low)&&yes(f.high)?(price>f.high?price-f.high:price<f.low?price-f.low:0):NaN;
+  put('move',!yes(distance)?'':distance===0?(phase==='BUILDING'?'Reference minute':'Inside range'):num(Math.abs(distance))+(distance>0?' above high':' below low'));
+  $('move').style.color=distance>0?'var(--call)':distance<0?'var(--put)':'var(--muted)';
+  put('remain',interval(left));
+  const fraction=yes(left)?Math.min(1,left/60):0;
+  $('ring').setAttribute('stroke-dasharray',fraction*100+' 100');
+  put('at',yes(at)&&!error?date.format(at)+' · '+clock(at)+' CT':'Central time');
+  put('highLabel',phase==='BUILDING'?'High so far':'High');
+  put('lowLabel',phase==='BUILDING'?'Low so far':'Low');
+  put('high',num(current.high)); put('low',num(current.low));
+  put('width',yes(current.high)&&yes(current.low)?num(current.high-current.low):'—');
+  put('source',f.source||'SPX feed unavailable');
+  put('age',!yes(age)||error||expired||closed?'—':(demo?'Sample age ':'Index age ')+num(age,1)+'s');
+  put('side',current.side==='P'?'Put ↓':current.side==='C'?'Call ↑':'—');
+  put('breakAt',clock(ms(current.break_at)));
+  put('breakPrice',num(current.break_price));
+  put('points',sign(current.points));
+  put('target',yes(current.target)?num(current.target)+(current.target_hit?' · Hit':''):current.side?'Unset':'—');
+  put('strike',num(current.strike));
+  put('itm',num(current.itm));
+  const q=current.option;
+  const qa=yes(q?.age)?q.age+Math.max(0,lag):NaN;
+  const quote=q&&yes(qa)&&qa<=2&&q.age>=0&&yes(q.bid)&&yes(q.ask)&&q.bid>0&&q.ask>q.bid?q:{};
+  put('quoteState',quote.symbol?num(qa,1)+'s old':q?'Quote withheld':'No quote');
+  put('symbol',quote.symbol||(blocked?'Quote unavailable':'Waiting for a listed contract'));
+  put('bid',usd(quote.bid));put('ask',usd(quote.ask));put('spread',usd(quote.ask-quote.bid));
+  put('entryAsk',usd(current.entry_ask));put('risk',usd(quote.ask*100));
+  for(let i=1;i<=3;i++){
+    put('s'+i,yes(close)?hm.format(close-(3-i)*60000)+' CT':['−2 min','−1 min','Close'][i-1]);
+    $('step'+i).dataset.current=String(!blocked&&left<=120&&i===(left>60?1:current.side?3:2));
+  }
+  if(demo){
+    $('scrub').value=idx;
+    $('scrub').setAttribute('aria-valuetext',clock(at)+' CT');
+    put('play',playing?'Ⅱ  Pause':idx===frames.length-1?'↻  Replay':'▶  Play');
+    put('speed',speed+'×');
+    $('back').disabled=idx<1;
+    $('next').disabled=idx>=frames.length-1;
+    put('pos',(idx+1)+' / '+frames.length);
+    const event=nextEvent();
+    put('jump',event?.label||'No break');
+    $('jump').disabled=!event;
+  }
+  view={f:current, at, close, blocked, phase};
+  if(!demo&&!manualZoom)zoom(yes(left)&&left>120?600:120);
+  else draw();
+}
+function draw(){
+  const {f,at,close,blocked,phase}=view;
+  const svg=$('plot'),w=svg.clientWidth,h=svg.clientHeight;
+  const start=close-windowSize*1000,ref=close-120000,endRef=close-60000;
+  const left=5,right=w-61,top=28,bottom=h-26;
+  if(w<170||h<130)return;
+  const x=t=>left+(right-left)*(t-start)/(close-start);
+  const trail=(Array.isArray(f?.trail)?f.trail:[]).filter(Array.isArray)
+      .map(([when,p])=>[ms(when),p]).filter(([t,p])=>yes(p)&&t>=start&&t<=at&&t<=close);
+  if(!blocked&&yes(f?.price)&&!trail.length&&at>=start&&at<=close)trail.push([at,f.price]);
+  const label=(a,b,s,anchor='start',color='#94a6ba',size=10)=>'<text x="'+a+'" y="'+b+'" text-anchor="'+anchor+'" font-family="var(--mono)" font-size="'+size+'" fill="'+color+'">'+s+'</text>';
+  if(!trail.length){
+    svg.innerHTML=label(w/2,h/2,blocked?'No active price feed':yes(close)&&at<start?'Waiting for this window':'Waiting for index data','middle','#9fb0c5',12);
+    return;
+  }
+  const vals=trail.map(([t,p])=>p);
+  if(yes(f.high))vals.push(f.high);
+  if(yes(f.low))vals.push(f.low);
+  const a=Math.min(...vals),b=Math.max(...vals),span=Math.max(b-a,.5)*1.18,mid=(a+b)/2;
+  const y=p=>top+(bottom-top)*(.5+(mid-p)/span);
+  const color='var(--accent)', elements=[
+    '<defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="'+color+'" stop-opacity=".19"/><stop offset="1" stop-color="'+color+'" stop-opacity=".01"/></linearGradient></defs>'
+  ];
+  function line(x1,y1,x2,y2,c,dash=''){
+    elements.push('<path stroke="'+c+'" stroke-width="1" stroke-dasharray="'+(dash||'none')+'" d="M'+x1+' '+y1+'L'+x2+' '+y2+'"/>');
+  }
+  const last=trail.at(-1);
+  const nowX=x(last[0]),nowY=y(last[1]);
+  const rangeX=Math.max(left,x(ref)),watchX=x(endRef);
+  elements.push('<rect x="'+watchX+'" y="'+top+'" width="'+(right-watchX)+'" height="'+(bottom-top)+'" fill="'+color+'" opacity=".04"/>');
+  if(windowSize!==600){
+    if(windowSize===120)elements.push(label((left+watchX)/2,14,'REFERENCE','middle','#9baec6'));
+    elements.push(label((watchX+right)/2,14,'FINAL MINUTE','middle',at>=endRef?color:'#9baec6'));
+  }else elements.push(label(5,14,'INTO THE CLOSE'));
+  for(let i=0;i<=4;i++){
+    const v=mid+span*(.5-i/4),yp=y(v);
+    line(left,yp,right,yp,'#2a344055','3 3');
+    if(Math.abs(yp-nowY)>15)elements.push(label(w-3,yp+3,num(v),'end'));
+  }
+  if(yes(f.high)&&yes(f.low)&&nowX>=rangeX){
+    elements.push('<rect x="'+rangeX+'" y="'+y(f.high)+'" width="'+(nowX-rangeX)+'" height="'+(y(f.low)-y(f.high))+'" fill="#85b9e4" opacity=".07"/>');
+    line(rangeX,y(f.high),right,y(f.high),'#65e0c0aa','5 4');
+    line(rangeX,y(f.low),right,y(f.low),'#ff737baa','5 4');
+  }
+  line(watchX,top,watchX,bottom,'#88a2bd88','3 4');
+  const ticks=w<520?2:4;
+  for(let i=0;i<=ticks;i++){
+    const t=start+(close-start)*i/ticks;
+    elements.push(label(x(t),h-7,windowSize===600?hm.format(t):clock(t),!i?'start':i===ticks?'end':'middle'));
+  }
+  let segment=[];
+  function flush(){
+    if(!segment.length)return;
+    const d='M'+segment.map(([t,p])=>x(t)+' '+y(p)).join(' L');
+    elements.push('<path d="'+d+'V'+bottom+'H'+x(segment[0][0])+'Z" fill="url(#fill)"/>');
+    elements.push('<path d="'+d+'" stroke="'+color+'" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" fill="none"/>');
+    segment=[];
+  }
+  for(const point of trail){
+    if(segment.length&&point[0]-segment.at(-1)[0]>5000)flush();
+    segment.push(point);
+  }
+  flush();
+  const event=ms(f.break_at);
+  if(yes(event)&&event<=at&&event>=start&&event<=close&&yes(f.break_price)){
+    const xp=x(event),yp=y(f.break_price),c=f.side==='C'?'#65e0c0':'#ff737b';
+    line(xp,top,xp,bottom,c,'2 4');
+    elements.push('<path d="M'+xp+' '+(yp-6)+'l6 6-6 6-6-6Z" fill="'+c+'" stroke="#111922" stroke-width="1.4"/>');
+  }
+  line(nowX,nowY,right,nowY,color,'2 4');
+  elements.push('<circle cx="'+nowX+'" cy="'+nowY+'" r="9" fill="'+color+'" opacity=".17"/><circle cx="'+nowX+'" cy="'+nowY+'" r="4" fill="'+color+'" stroke="#f0f5ff" stroke-width="1.3"/>',
+    '<rect x="'+(right+3)+'" y="'+(nowY-10)+'" width="58" height="20" rx="4" fill="'+color+'"/>',
+    label(w-4,nowY+3.4,num(last[1]),'end','#07111b',10.5));
+  svg.innerHTML=elements.join('');
+}
+function zoom(windowSeconds){
+  windowSize=windowSeconds;
+  ['wide','pair','final'].forEach((id,i)=>$(id).setAttribute('aria-pressed',String([600,120,60][i]===windowSize)));
+  draw();
+}
+['wide','pair','final'].forEach((id,i)=>{$(id).onclick=()=>{manualZoom=true;zoom([600,120,60][i])}});
+window.addEventListener('resize',draw);
+function stop(){clearTimeout(playing);playing=null}
+function select(index){
+  idx=Math.max(0,Math.min(index,frames.length-1));
+  frame=frames[idx];
+  render();
+}
+function seek(index){stop();select(index)}
+function play(){
+  if(idx===frames.length-1)idx=0;
+  const run=()=>{
+    if(idx>=frames.length-1){stop();select(idx);return}
+    const delta=ms(frames[idx+1].at)-ms(frames[idx].at);
+    playing=setTimeout(()=>{idx++;run()},Math.max(15,delta/speed));
+    select(idx);
+  };
+  run();
+}
+function nextEvent(){
+  const first=frames.findIndex(f=>yes(ms(f.break_at)));
+  if(first<0)return null;
+  if(idx>=first){
+    const i=frames.findIndex((f,j)=>j>idx&&(['WHIPSAW','REENTRY'].includes(f.phase)&&frames[j-1].phase!==f.phase||f.target_hit&&!frames[j-1].target_hit));
+    if(i>=0)return {i,label:frames[i].phase==='WHIPSAW'?'Both sides':frames[i].phase==='REENTRY'?'Reentry':'Next level'};
+  }
+  return {i:first,label:'First break'};
+}
+function choose(i){
+  stop();
+  frames=embedded.scenarios[i].frames;
+  scenarios.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+  $('scrub').max=frames.length-1;
+  const first=frames.findIndex(f=>f.phase==='PUT'||f.phase==='CALL');
+  const whipsaw=frames.findIndex(f=>f.phase==='WHIPSAW');
+  const mid=frames.findIndex(f=>ms(f.close)-ms(f.at)<=30000);
+  const to=whipsaw>=0?whipsaw:first>=0?first:Math.max(0,mid);
+  let end=to;
+  while(end+1<frames.length&&ms(frames[end+1].at)-ms(frames[to].at)<=7000&&frames[end+1].phase===frames[to].phase)end++;
+  select(end);
+  zoom(120);
+}
+function setupDemo(){
+  $('scenarios').hidden=$('controls').hidden=false;
+  if(replayLabel==='Recorded replay')put('chartHint','Scrub recorded observations');
+  scenarios=embedded.scenarios.map((s,i)=>{
+    const button=document.createElement('button');
+    button.textContent=s.name;
+    button.onclick=()=>choose(i);
+    $('scenarios').append(button);
+    return button;
+  });
+  $('play').onclick=()=>{if(playing){stop();render()}else play()};
+  $('speed').onclick=()=>{const active=!!playing;stop();speed=({1:2,2:4,4:8,8:1})[speed];if(active)play();else render()};
+  $('scrub').oninput=e=>seek(+e.target.value);
+  $('back').onclick=()=>seek(idx-1);
+  $('next').onclick=()=>seek(idx+1);
+  $('jump').onclick=()=>{const event=nextEvent();if(event)seek(event.i)};
+  $('plot').onclick=e=>{
+    const box=$('plot').getBoundingClientRect();
+    const ratio=Math.max(0,Math.min(1,(e.clientX-box.left-5)/(box.width-66)));
+    const timestamp=ms(frame.close)-windowSize*1000*(1-ratio);
+    let nearest=0;
+    frames.forEach((f,i)=>{if(Math.abs(ms(f.at)-timestamp)<Math.abs(ms(frames[nearest].at)-timestamp))nearest=i});
+    seek(nearest);
+  };
+  choose(0);
+}
+async function poll(){
+  try{
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),1900);
+    const r=await fetch('/ticker.json',{cache:'no-store',signal:controller.signal}).finally(()=>clearTimeout(timeout));
+    if(!r.ok)throw Error();
+    const data=await r.json();
+    if(data.mode!=='Paper stream'||!data.frame||!yes(ms(data.frame.at)))throw Error();
+    frame=data.frame;
+    error='';
+  }catch{error='The local SPX ticker is unavailable.'}
+  render();
+  setTimeout(poll,500);
+}
+if(demo)setupDemo();
+else if(location.protocol==='file:'){
+  error='Open the exported replay or run the local ticker service.';
+  render();
+}else{
+  poll();
+  setInterval(()=>{
+    if(error||!yes(ms(frame.at)))return;
+    const lag=(Date.now()-ms(frame.at))/1000;
+    if(lag>5||frame.age+lag>5||frame.option?.age+lag>2||Date.now()>=ms(frame.close))render();
+  },250);
+}
+</script>
+</body>
+</html>

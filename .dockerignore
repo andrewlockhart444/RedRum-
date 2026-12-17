@@ -12,3 +12,7 @@
 !sessions.py
 !trader_consensus.py
 !worker.py
+!closing.html
+!closing.py
+!chain.py
+!closing_log.py
